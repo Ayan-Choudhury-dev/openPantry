@@ -1,76 +1,110 @@
 # CLAUDE.md
 
-## Purpose
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-This file defines guidelines and requirements for interacting with AI agents named Claude (from Anthropic) within this project. Follow these guidelines to ensure safe, ethical, and effective use of Claude for development, documentation, and decision-making.
+Glean is a local-first pantry / shopping-list app: Expo SDK 58, React Native 0.88,
+Expo Router, TypeScript, Zustand, `expo-sqlite`. Syncing to a self-hosted server is
+optional and off by default. Read `docs/ARCHITECTURE.md` before changing storage,
+sync, or the data model, and `AGENTS.md` before changing components or styling.
 
----
+## Commands
 
-## Project-Specific Details
+```bash
+npm install                 # Node 22 or 24 LTS (SDK 58 rejects Node 23)
+npm run android             # expo run:android — dev client on a connected device
+npm run ios                 # expo run:ios
+npm run web                 # Metro, static web output
+npm run typecheck           # tsc --noEmit
+npm test                    # vitest run (all tests)
+npx vitest run lib/predictions.test.ts        # one test file
+npx vitest run -t "some test name"            # one test by name
+npx tsc --noEmit              # after any change; CI gate
+scripts/preflight.sh        # full release gate: types, tests, real Metro bundle,
+                            # screen-wiring check, docs link check
+```
 
-- This project is a React Native application using Supabase for backend functionality.
-- Sensitive data such as the Supabase URL and anon key are provided in the `.env` file. **Never share these values or copy them into prompts given to Claude.**
-- The project may use Expo for development and deployment.
-- Typical use cases for Claude may include:
-  - Refactoring React Native components for maintainability, accessibility, or performance.
-  - Generating TypeScript types or interfaces, ensuring alignment with Supabase schemas.
-  - Writing or improving README, onboarding, or documentation files.
-  - Explaining platform-specific differences for iOS and Android via Expo.
-  - Assisting with debugging, testing, and proposing improvements—but not replacing human code review.
-- All code and documentation generated with Claude should be consistent with team conventions and Expo/Supabase integration best practices.
+Makefile shortcuts: `make install | android | typecheck | test | backend-up |
+backend-down | backend-logs`.
 
----
+Native modules (`expo-sqlite`, `expo-camera`, `expo-haptics`, `expo-image-picker`,
+`expo-notifications`) require a dev-client rebuild after dependency changes; JS-only
+changes reload over Metro (`--clear` if styles behave oddly).
 
-### 1. Responsible Use
+## Architecture
 
-- Use Claude as an assistant for tasks such as code suggestions, documentation, bug triage, and code review.
-- Do not use Claude to circumvent project conventions, security policies, or review workflows.
-- When requesting architectural or code changes, provide Claude with the relevant parts of your Expo, React Native, and Supabase configuration to enable proper context—excluding secrets.
+Layers, top to bottom:
 
----
+```
+app/*.tsx            Expo Router screens. Render state, dispatch store actions.
+                     No SQLite or network calls directly.
+store/useGleanStore.ts  Zustand store. In-memory truth for the session; all
+                     mutations live here as actions.
+lib/db/              client.ts (queries, snapshot save/load), schema.ts (DDL)
+lib/sync.ts          The one network seam: pushHouse / pullHouse / pairing
+```
 
-### 2. Security & Privacy
+Write path: an action mutates memory, a subscription at the bottom of
+`useGleanStore.ts` notices the changed slices, debounces 300 ms, then calls
+`localSaveHouse(houseId, snapshot)` and, only when a server is configured,
+`pushHouse(houseId)`. `localSaveHouse` is a full snapshot in one transaction —
+delete every row for the house, reinsert — not a delta. `localLoadHouse` refuses a
+snapshot whose id does not match `meta.last_house_id`.
 
-- Never share secrets, passwords, API keys, or sensitive data (e.g., anything from `.env`) with Claude.
-- Mask or redact confidential information before pasting logs, stack traces, or errors.
-- Do not request or suggest that Claude generate authentication credentials or embed secrets into files.
-- If asking for help with environment configuration, explicitly state which details are *not* to be public.
+Sync: two backends behind `lib/sync.ts`. `lib/pocketbase.ts` (current, one Docker
+container, real SSE) wins when its client exists; `lib/supabase.ts` (PostgREST,
+legacy) is the fallback. Config lives in the SQLite `meta` table
+(`lib/serverConfig.ts`), so no config means no client and no network. Conflict
+model is last-write-wins per row; deletions are not propagated; a failed push only
+sets `syncError`. Do not assume multi-device consistency.
 
----
+Local schema (`lib/db/schema.ts`, `SCHEMA_VERSION = 1`): `profile`, `house`,
+`inventory`, `shopping_list`, `consumption_logs`, `house_options`, `meta`. Every
+house-scoped table is indexed on `house_id`; ids are client-generated UUIDs so an
+offline row keeps identity when it reaches a server. `house.members_json` holds
+members as JSON, not a table.
 
-### 3. Data & Context Guidelines
+Routes: `app/_layout.tsx` owns the splash gate, navigation theme, sync-error
+banner and overlay host. `(tabs)/index` pantry, `(tabs)/shopping` list,
+`(tabs)/profile` settings; plus `onboarding`, `house-setup`, `join`, `item-form`,
+`scan`, `server`.
 
-- When providing context:
-  - Give relevant code files, error traces, or configuration *without* sensitive values.
-  - Include the structure of Supabase tables or authentication flows only as needed, never credentials.
-  - Avoid uploading large binaries or system files.
-- Inputs/outputs may be stored/used for product improvement as per Anthropic's [terms of service](https://www.anthropic.com/legal/terms-of-service).
+Theming: `constants/theme.ts` is the only token source. Components call
+`useColors()` / `useC()` from `lib/appearance.ts` (scheme + accent merged) and
+build inline style objects; `className` + NativeWind is the exception. Feature
+flags live in `constants/config.ts` (`FEATURES.restockSuggestions`,
+`FEATURES.household` — household is off for solo v1).
 
----
+Backend (`backend/pocketbase/`) is optional: Docker + PocketBase, collections
+bootstrapped by `scripts/pocketbase-bootstrap.mjs`; the old Postgres bundle was
+removed at v1.0.14 and only exists in git history.
 
-### 4. Attribution, Review, and Testing
+## Repo-specific rules
 
-- All output (code, docs, etc.) from Claude must be reviewed by a project team member before merging.
-- Cite Claude in PRs or commits, e.g., "Assisted by Claude".
-- Test all code generated or modified by Claude (including Expo builds on both iOS and Android, and Supabase functions).
-- Only merge Claude-generated output after successful QA and code review.
+From `AGENTS.md` — treat as hard constraints:
 
----
+- `components/ui/*` are thin wrappers forwarding `className` to native primitives.
+  Never self-register them with `cssInterop`; double interop corrupts inline
+  styles on Android.
+- Never pass a function-valued `style` to a NativeWind-interop'd component — the
+  prop is spread, so a function becomes `{}` and wipes the style.
+- Use `components/ui/tappable.tsx` (`Tappable`) for press feedback/ripple; do not
+  add per-screen press handling. Tabs stay on expo-router's JS `Tabs` with
+  `screenOptions` / `tabBarIcon` only.
+- `tailwind.config.js` stays minimal (content + nativewind preset); class usage is
+  the standard Tailwind palette, no custom theme colors.
+- Native-driver `Animated.event` scroll handlers must be attached to
+  `Animated.ScrollView` / `Animated.createAnimatedComponent(...)`.
 
-### 5. Ethical Considerations
+Versioning: the app version is `expo.version` in `app.json` (root `package.json`
+stays `1.0.0`); releases are cut with `scripts/release.sh <version>` and gated by
+`scripts/preflight.sh`. CI (`.github/workflows/ci.yml`) runs `typecheck` + `test`
+on every PR.
 
-- Do not use Claude to generate or promote:
-  - Insecure code, hardcoded credentials, or broken authentication flows.
-  - Unethical, discriminatory, or non-inclusive solutions.
-  - Content violating project policies, third-party licenses, or applicable laws.
-- If uncertain, consult a team lead or maintainer.
+## Security and review
 
----
-
-### 6. Updating These Guidelines
-
-- Update this file as workflows or Claude’s capabilities evolve.
-- Submit changes via PR for maintainer review.
-- Project-specific best practices (e.g., integration with Expo, React Native conventions, Supabase usage) should be reflected as they develop.
-
----
+- `.env` holds real server credentials. Never read them into a prompt, copy them
+  into code, or commit them. Use `.env.example` for shapes.
+- All Claude-generated code and docs get human review and a real device check
+  (Android and iOS) before merge; cite Claude in the commit/PR ("Assisted by
+  Claude").
+- Do not commit, tag, push, or revert anything unless the user explicitly asks.
