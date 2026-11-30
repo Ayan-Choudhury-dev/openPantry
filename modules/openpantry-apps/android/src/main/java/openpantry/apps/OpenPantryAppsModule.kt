@@ -19,7 +19,7 @@ class OpenPantryAppsModule : Module() {
     AsyncFunction("getLaunchableApps") { promise: Promise ->
       val context = appContext.reactContext
       if (context == null) {
-        promise.reject("ERR_NO_CONTEXT", "App context is unavailable")
+        promise.reject("ERR_NO_CONTEXT", "App context is unavailable", null)
         return@AsyncFunction
       }
 
