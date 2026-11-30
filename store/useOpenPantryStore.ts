@@ -158,6 +158,9 @@ interface openPantryState {
   /** The grocery-app paste hint: shown once, when the list is long enough. */
   listHintSeen: boolean;
   setListHintSeen: (seen: boolean) => void;
+  /** The grocery app this household orders from, picked once from the phone. */
+  pinnedGroceryApp: { label: string; packageName: string } | null;
+  setPinnedGroceryApp: (app: { label: string; packageName: string } | null) => void;
   /** ISO timestamp of the last successful push to the self-hosted server. */
   lastSyncedAt: string | null;
   lastPantryUpdate: {
@@ -269,6 +272,7 @@ export const useOpenPantryStore = create<openPantryState>((set, get) => ({
   syncError: null,
   serverConfigured: false,
   listHintSeen: false,
+  pinnedGroceryApp: null,
   lastSyncedAt: null,
   lastPantryUpdate: null,
 
@@ -309,6 +313,7 @@ export const useOpenPantryStore = create<openPantryState>((set, get) => ({
 
   clearSyncError: () => set({ syncError: null }),
   setListHintSeen: seen => set({ listHintSeen: seen }),
+  setPinnedGroceryApp: app => set({ pinnedGroceryApp: app }),
 
   setAvatar: (url) => {
     const { profile } = get();

@@ -19,6 +19,7 @@ import { useDevFlags } from '@/lib/devFlags';
 import * as Clipboard from 'expo-clipboard';
 import { SyncStatusChip } from '@/components/SyncStatusChip';
 import { commaList } from '@/lib/listExport';
+import { appsSupported, getLaunchableApps, openApp, type LaunchableApp } from '../../modules/openpantry-apps';
 import { toggleHaptic, confirmHaptic } from '@/lib/haptics';
 
 const PAD = 24;
@@ -307,6 +308,11 @@ export default function ShoppingScreen() {
   const [tab, setTab] = useState<Tab>('to_buy');
   const addSheetRef = useRef<ListSheetHandle>(null);
   const shareSheetRef = useRef<ListSheetHandle>(null);
+  const pinnedGroceryApp = useOpenPantryStore(s => s.pinnedGroceryApp);
+  const setPinnedGroceryApp = useOpenPantryStore(s => s.setPinnedGroceryApp);
+  const [picking, setPicking] = useState(false);
+  const [launchable, setLaunchable] = useState<LaunchableApp[] | null>(null);
+  const [appSearch, setAppSearch] = useState('');
   const [addItemSearch, setAddItemSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [snackbar, setSnackbar] = useState<{ message: string; canUndo?: boolean } | null>(null);
@@ -665,39 +671,133 @@ export default function ShoppingScreen() {
 
       {/* Share sheet — the list in grocery-app format */}
       <ListSheet ref={shareSheetRef} title="Send the list">
-        <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
-          <Text style={{ fontSize: theme.type.body, color: C.text, fontFamily: theme.fonts.medium }}>
-            {toBuy.length} item{toBuy.length === 1 ? '' : 's'}
-          </Text>
-          <Text style={{ fontSize: theme.type.caption, color: C.muted, marginTop: 4, lineHeight: 19 }}>
-            Plain comma list — paste it straight into your grocery app's search or list.
-          </Text>
-          <View style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: C.border, borderRadius: theme.radii.md, padding: 14, marginTop: 14 }}>
-            <Text selectable style={{ color: colors.text, fontFamily: theme.fonts.mono, fontSize: theme.type.label, lineHeight: 22 }}>
-              {listText()}
-            </Text>
-          </View>
-          <View style={{ gap: 10, marginTop: 16 }}>
-            <Tappable
-              onPress={copyList}
-              haptic
-              hapticStyle="confirm"
-              accessibilityRole="button"
-              accessibilityLabel="Copy the list"
-              style={{ minHeight: 52, borderRadius: theme.radii.md, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Text style={{ color: colors.onAccent, fontSize: theme.type.md, fontFamily: theme.fonts.medium }}>Copy list</Text>
-            </Tappable>
-            <Tappable
-              onPress={() => { shareSheetRef.current?.dismiss(); void shareList(); }}
-              accessibilityRole="button"
-              accessibilityLabel="Share the list"
-              style={{ minHeight: 48, borderRadius: theme.radii.md, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Text style={{ color: C.text, fontSize: theme.type.md, fontFamily: theme.fonts.medium }}>Share…</Text>
-            </Tappable>
-          </View>
-        </View>
+        {picking ? (
+          <>
+            <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: C.border, borderRadius: theme.radii.md, height: 44, paddingHorizontal: 12 }}>
+                <Ionicons name="search-outline" size={18} color={C.faint} />
+                <TextInput
+                  style={{ flex: 1, marginLeft: 8, fontSize: theme.type.md, color: C.text, fontFamily: theme.fonts.regular }}
+                  placeholder="Search your apps…"
+                  placeholderTextColor={C.faint}
+                  value={appSearch}
+                  onChangeText={setAppSearch}
+                  autoFocus
+                />
+              </View>
+            </View>
+            <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
+              {(launchable ?? [])
+                .filter(app => app.label.toLowerCase().includes(appSearch.trim().toLowerCase()))
+                .map(app => (
+                  <Tappable
+                    key={app.packageName}
+                    onPress={() => {
+                      setPinnedGroceryApp({ label: app.label, packageName: app.packageName });
+                      void Clipboard.setStringAsync(listText());
+                      openApp(app.packageName);
+                      setPicking(false);
+                      setAppSearch('');
+                      shareSheetRef.current?.dismiss();
+                      confirmHaptic();
+                      setSnackbar({ message: `List copied \u2014 paste it in ${app.label}` });
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${app.label}`}
+                    style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 }}
+                  >
+                    <Ionicons name="grid-outline" size={18} color={C.muted} style={{ marginRight: 12 }} />
+                    <Text style={{ flex: 1, fontSize: theme.type.md, color: C.text }}>{app.label}</Text>
+                  </Tappable>
+                ))}
+              {launchable?.length === 0 && (
+                <Text style={{ padding: 20, textAlign: 'center', color: C.muted }}>
+                  Looking for your apps…
+                </Text>
+              )}
+            </ScrollView>
+          </>
+        ) : (
+          <>
+            <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+              <Text style={{ fontSize: theme.type.body, color: C.text, fontFamily: theme.fonts.medium }}>
+                {toBuy.length} item{toBuy.length === 1 ? '' : 's'}
+              </Text>
+              <Text style={{ fontSize: theme.type.caption, color: C.muted, marginTop: 4, lineHeight: 19 }}>
+                Plain comma list \u2014 paste it straight into your grocery app's search or list.
+              </Text>
+              <View style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: C.border, borderRadius: theme.radii.md, padding: 14, marginTop: 14 }}>
+                <Text selectable style={{ color: colors.text, fontFamily: theme.fonts.mono, fontSize: theme.type.label, lineHeight: 22 }}>
+                  {listText()}
+                </Text>
+              </View>
+            </View>
+
+            <View style={{ paddingHorizontal: 16, gap: 10 }}>
+              {pinnedGroceryApp && appsSupported() && (
+                <Tappable
+                  onPress={() => {
+                    void Clipboard.setStringAsync(listText());
+                    openApp(pinnedGroceryApp.packageName);
+                    shareSheetRef.current?.dismiss();
+                    confirmHaptic();
+                    setSnackbar({ message: `List copied \u2014 paste it in ${pinnedGroceryApp.label}` });
+                  }}
+                  haptic
+                  hapticStyle="confirm"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Copy the list and open ${pinnedGroceryApp.label}`}
+                  style={{ minHeight: 52, borderRadius: theme.radii.md, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text style={{ color: colors.onAccent, fontSize: theme.type.md, fontFamily: theme.fonts.medium }}>
+                    Copy & open {pinnedGroceryApp.label}
+                  </Text>
+                </Tappable>
+              )}
+
+              <Tappable
+                onPress={copyList}
+                haptic
+                hapticStyle="confirm"
+                accessibilityRole="button"
+                accessibilityLabel="Copy the list"
+                style={{ minHeight: 48, borderRadius: theme.radii.md, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ color: C.text, fontSize: theme.type.md, fontFamily: theme.fonts.medium }}>
+                  {pinnedGroceryApp ? 'Copy only' : 'Copy list'}
+                </Text>
+              </Tappable>
+
+              {appsSupported() && !pinnedGroceryApp && (
+                <Tappable
+                  onPress={() => { setPicking(true); void getLaunchableApps().then(setLaunchable); }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose your grocery app"
+                  style={{ minHeight: 48, borderRadius: theme.radii.md, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text style={{ color: C.text, fontSize: theme.type.md, fontFamily: theme.fonts.medium }}>Choose your grocery app</Text>
+                </Tappable>
+              )}
+
+              {pinnedGroceryApp && appsSupported() && (
+                <Tappable
+                  onPress={() => { setPicking(true); void getLaunchableApps().then(setLaunchable); }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Change your grocery app"
+                  style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text style={{ color: C.muted, fontSize: theme.type.caption }}>Change app</Text>
+                </Tappable>
+              )}
+
+              {pinnedGroceryApp && (
+                <Text style={{ fontSize: theme.type.caption, color: C.muted, textAlign: 'center', lineHeight: 18 }}>
+                  Opens {pinnedGroceryApp.label} with the list copied. Paste it in the search box.
+                </Text>
+              )}
+            </View>
+          </>
+        )}
       </ListSheet>
 
       {/* Add item sheet */}
