@@ -155,6 +155,9 @@ interface openPantryState {
   syncError: string | null;
   /** True when a self-hosted server is configured (drives the sync chips). */
   serverConfigured: boolean;
+  /** The grocery-app paste hint: shown once, when the list is long enough. */
+  listHintSeen: boolean;
+  setListHintSeen: (seen: boolean) => void;
   /** ISO timestamp of the last successful push to the self-hosted server. */
   lastSyncedAt: string | null;
   lastPantryUpdate: {
@@ -265,6 +268,7 @@ export const useOpenPantryStore = create<openPantryState>((set, get) => ({
   sessionLoaded: false,
   syncError: null,
   serverConfigured: false,
+  listHintSeen: false,
   lastSyncedAt: null,
   lastPantryUpdate: null,
 
@@ -304,6 +308,7 @@ export const useOpenPantryStore = create<openPantryState>((set, get) => ({
   },
 
   clearSyncError: () => set({ syncError: null }),
+  setListHintSeen: seen => set({ listHintSeen: seen }),
 
   setAvatar: (url) => {
     const { profile } = get();

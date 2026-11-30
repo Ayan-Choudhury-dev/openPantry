@@ -16,7 +16,9 @@ import { FEATURES } from '@/constants/config';
 import { useC, useColors } from '@/lib/appearance';
 import { showDialog } from '@/lib/overlay';
 import { useDevFlags } from '@/lib/devFlags';
+import * as Clipboard from 'expo-clipboard';
 import { SyncStatusChip } from '@/components/SyncStatusChip';
+import { commaList } from '@/lib/listExport';
 import { toggleHaptic, confirmHaptic } from '@/lib/haptics';
 
 const PAD = 24;
@@ -35,6 +37,7 @@ const ShoppingRow = React.memo(function ShoppingRow({
   onToggle,
   onAdjust,
   onRemove,
+  onAddAgain,
 }: {
   item: ShoppingItem;
   subtitle?: string;
@@ -43,6 +46,7 @@ const ShoppingRow = React.memo(function ShoppingRow({
   onToggle: (id: string) => void;
   onAdjust: (id: string, delta: number) => void;
   onRemove: (item: ShoppingItem) => void;
+  onAddAgain?: (item: ShoppingItem) => void;
 }) {
   const C = useC();
   const colors = useColors();
@@ -83,15 +87,15 @@ const ShoppingRow = React.memo(function ShoppingRow({
         ) : null}
       </View>
 
-      {purchased && (
+      {purchased && onAddAgain && (
         <Tappable
-          onPress={() => onRemove(item)}
+          onPress={() => onAddAgain(item)}
           hitSlop={10}
           accessibilityRole="button"
-          accessibilityLabel={`Remove ${item.name} from the list`}
-          style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}
+          accessibilityLabel={`Add ${item.name} to the list again`}
+          style={{ width: 32, height: 32, borderRadius: theme.radii.pill, backgroundColor: C.accentSoft, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Ionicons name="close" size={16} color={C.faint} />
+          <Ionicons name="add" size={16} color={C.accent} />
         </Tappable>
       )}
 
@@ -302,12 +306,15 @@ export default function ShoppingScreen() {
   const colors = useColors();
   const [tab, setTab] = useState<Tab>('to_buy');
   const addSheetRef = useRef<ListSheetHandle>(null);
+  const shareSheetRef = useRef<ListSheetHandle>(null);
   const [addItemSearch, setAddItemSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [snackbar, setSnackbar] = useState<{ message: string; canUndo?: boolean } | null>(null);
   const [stampCount, setStampCount] = useState<number | null>(null);
   /** Suggestions are a hint, not the list: collapsed until asked for. */
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const listHintSeen = useOpenPantryStore(s => s.listHintSeen);
+  const dismissListHint = useOpenPantryStore(s => s.setListHintSeen);
   const tearOff = useRef(new Animated.Value(0)).current;
 
   const toBuy = shoppingList.filter(i => i.status === 'to_buy');
@@ -388,11 +395,24 @@ export default function ShoppingScreen() {
     });
   }, [purchased.length, clearPurchased, tearOff]);
 
+  const listText = useCallback(() => commaList(toBuy), [toBuy]);
+
+  const copyList = useCallback(async () => {
+    if (toBuy.length === 0) return;
+    await Clipboard.setStringAsync(listText());
+    shareSheetRef.current?.dismiss();
+    confirmHaptic();
+    setSnackbar({ message: 'List copied \u2014 paste it into any grocery app' });
+  }, [toBuy, listText]);
+
+  const handleAddAgain = useCallback((item: ShoppingItem) => {
+    addToShoppingList(item.name, item.inventory_id, item.target_qty);
+  }, [addToShoppingList]);
+
   const shareList = useCallback(async () => {
     if (toBuy.length === 0) return;
-    const message = `Shopping list (${toBuy.length})\n` + toBuy.map(i => `• ${i.name} ×${i.target_qty}`).join('\n');
-    await Share.share({ message });
-  }, [toBuy]);
+    await Share.share({ message: listText() });
+  }, [toBuy, listText]);
 
   const onRefresh = useCallback(async () => {
     if (!house) return;
@@ -416,7 +436,7 @@ export default function ShoppingScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
             <SyncStatusChip />
             <Tappable
-              onPress={shareList}
+              onPress={() => shareSheetRef.current?.present()}
               hitSlop={10}
               accessibilityRole="button"
               accessibilityLabel="Share shopping list"
@@ -491,6 +511,29 @@ export default function ShoppingScreen() {
             </View>
           ) : (
             <>
+              {!listHintSeen && toBuy.length >= 3 && (
+                <View style={{ marginHorizontal: PAD, marginTop: 12, backgroundColor: C.accentSoft, borderWidth: 1, borderColor: C.accentBorder, borderRadius: theme.radii.lg, padding: 16 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Ionicons name="phone-portrait-outline" size={18} color={C.accent} />
+                    <Text style={{ flex: 1, color: C.text, fontSize: theme.type.label, fontFamily: theme.fonts.medium }}>
+                      Ordering groceries?
+                    </Text>
+                    <Tappable
+                      onPress={() => dismissListHint(true)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Dismiss"
+                      style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <Ionicons name="close" size={15} color={C.muted} />
+                    </Tappable>
+                  </View>
+                  <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, marginTop: 6, lineHeight: 19 }}>
+                    Tap the share icon up top and paste your list straight into your grocery app — no retyping.
+                  </Text>
+                </View>
+              )}
+
               {suggestions.length > 0 && (
                 <>
                   <Tappable
@@ -525,7 +568,7 @@ export default function ShoppingScreen() {
                 <PaperCard>
                   {toBuy.map((s, i) => (
                     <View key={s.id}>
-                      <ShoppingRow item={s} subtitle={s.inventory_id ? categoryById[s.inventory_id] : undefined} image={s.inventory_id ? itemById[s.inventory_id]?.image_url : undefined} category={s.inventory_id ? itemById[s.inventory_id]?.category : undefined} onToggle={togglePurchased} onAdjust={adjustShoppingQty} onRemove={handleRemove} />
+                      <ShoppingRow item={s} subtitle={s.inventory_id ? categoryById[s.inventory_id] : undefined} image={s.inventory_id ? itemById[s.inventory_id]?.image_url : undefined} category={s.inventory_id ? itemById[s.inventory_id]?.category : undefined} onToggle={togglePurchased} onAdjust={adjustShoppingQty} onRemove={handleRemove} onAddAgain={handleAddAgain} />
                       {i < toBuy.length - 1 && <PaperRule />}
                     </View>
                   ))}
@@ -553,7 +596,7 @@ export default function ShoppingScreen() {
           <ReceiptCard count={purchased.length}>
             {purchased.map((s, i) => (
               <View key={s.id}>
-                <ShoppingRow item={s} subtitle={s.inventory_id ? categoryById[s.inventory_id] : undefined} image={s.inventory_id ? itemById[s.inventory_id]?.image_url : undefined} category={s.inventory_id ? itemById[s.inventory_id]?.category : undefined} onToggle={togglePurchased} onAdjust={adjustShoppingQty} onRemove={handleRemove} />
+                <ShoppingRow item={s} subtitle={s.inventory_id ? categoryById[s.inventory_id] : undefined} image={s.inventory_id ? itemById[s.inventory_id]?.image_url : undefined} category={s.inventory_id ? itemById[s.inventory_id]?.category : undefined} onToggle={togglePurchased} onAdjust={adjustShoppingQty} onRemove={handleRemove} onAddAgain={handleAddAgain} />
                 {i < purchased.length - 1 && <DashedSeparator />}
               </View>
             ))}
@@ -619,6 +662,43 @@ export default function ShoppingScreen() {
           )}
         </View>
       )}
+
+      {/* Share sheet — the list in grocery-app format */}
+      <ListSheet ref={shareSheetRef} title="Send the list">
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+          <Text style={{ fontSize: theme.type.body, color: C.text, fontFamily: theme.fonts.medium }}>
+            {toBuy.length} item{toBuy.length === 1 ? '' : 's'}
+          </Text>
+          <Text style={{ fontSize: theme.type.caption, color: C.muted, marginTop: 4, lineHeight: 19 }}>
+            Plain comma list — paste it straight into your grocery app's search or list.
+          </Text>
+          <View style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: C.border, borderRadius: theme.radii.md, padding: 14, marginTop: 14 }}>
+            <Text selectable style={{ color: colors.text, fontFamily: theme.fonts.mono, fontSize: theme.type.label, lineHeight: 22 }}>
+              {listText()}
+            </Text>
+          </View>
+          <View style={{ gap: 10, marginTop: 16 }}>
+            <Tappable
+              onPress={copyList}
+              haptic
+              hapticStyle="confirm"
+              accessibilityRole="button"
+              accessibilityLabel="Copy the list"
+              style={{ minHeight: 52, borderRadius: theme.radii.md, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Text style={{ color: colors.onAccent, fontSize: theme.type.md, fontFamily: theme.fonts.medium }}>Copy list</Text>
+            </Tappable>
+            <Tappable
+              onPress={() => { shareSheetRef.current?.dismiss(); void shareList(); }}
+              accessibilityRole="button"
+              accessibilityLabel="Share the list"
+              style={{ minHeight: 48, borderRadius: theme.radii.md, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Text style={{ color: C.text, fontSize: theme.type.md, fontFamily: theme.fonts.medium }}>Share…</Text>
+            </Tappable>
+          </View>
+        </View>
+      </ListSheet>
 
       {/* Add item sheet */}
       <ListSheet ref={addSheetRef} title="Add item">
