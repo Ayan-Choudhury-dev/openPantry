@@ -16,7 +16,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeSheet } from '../components/NativeSheet';
-import { PickerSheet } from '../components/PickerSheet';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { DEFAULT_HOUSE_OPTIONS, HouseOption, HouseOptionType, useOpenPantryStore } from '../store/useOpenPantryStore';
 import { Tappable } from '../components/ui/tappable';
@@ -82,7 +81,6 @@ export default function ItemFormScreen() {
     ]).start(() => { if (dismiss) router.dismiss(); });
   };
 
-  const [categorySheet, setCategorySheet] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   /** Dismissed the stock suggestion for this visit — it must not keep popping back. */
   const [suggestionDismissed, setSuggestionDismissed] = useState(false);
@@ -92,10 +90,29 @@ export default function ItemFormScreen() {
   const [categoryTouched, setCategoryTouched] = useState(isEdit);
   const [locationTouched, setLocationTouched] = useState(isEdit);
   const [categoryGuess, setCategoryGuess] = useState('');
-  /** The count sheet: the way reality gets written back into the app. */
-  const [countOpen, setCountOpen] = useState(false);
-  const [countDraft, setCountDraft] = useState(0);
-  const [locationSheet, setLocationSheet] = useState(false);
+  /** Inline add-new chips for category and location. */
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategory, setNewCategory] = useState('');
+  const [addingLocation, setAddingLocation] = useState(false);
+  const [newLocation, setNewLocation] = useState('');
+
+  const confirmNewCategory = () => {
+    const value = newCategory.trim();
+    setNewCategory('');
+    setAddingCategory(false);
+    if (!value) return;
+    const option = addHouseOption('category', value, 'pricetag-outline');
+    if (option) { setCategory(option.name); setCategoryTouched(true); }
+  };
+
+  const confirmNewLocation = () => {
+    const value = newLocation.trim();
+    setNewLocation('');
+    setAddingLocation(false);
+    if (!value) return;
+    const option = addHouseOption('location', value, 'location-outline');
+    if (option) { setLocation(option.name); setLocationTouched(true); }
+  };
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [zeroQtySheet, setZeroQtySheet] = useState(false);
   const [pendingZeroQty, setPendingZeroQty] = useState<{
@@ -342,24 +359,7 @@ export default function ItemFormScreen() {
 
         {/* Quantity */}
         <View style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border, borderRadius: theme.radii.lg, padding: 20, marginBottom: 16 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-            <Text style={{ flex: 1, fontSize: theme.type.caption, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 1.5 }}>
-              Quantity
-            </Text>
-            {isEdit && (
-              <Tappable
-                onPress={() => { setCountDraft(parseInt(qty, 10) || 0); setCountOpen(true); }}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Count what is actually left"
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-              >
-                <Ionicons name="checkmark-done-outline" size={15} color={colors.accent} />
-                <Text style={{ fontSize: theme.type.caption, color: colors.accent, fontFamily: theme.fonts.medium }}>Count</Text>
-              </Tappable>
-            )}
-          </View>
-          <CountAge />
+          <Text style={{ fontSize: theme.type.caption, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 16 }}>Quantity</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Tappable
               onPress={() => setQty(String(Math.max(0, (parseInt(qty, 10) || 0) - 1)))}
@@ -384,101 +384,170 @@ export default function ItemFormScreen() {
 
         {(isEdit || step === 'details') && (
         <>
-        {/* Category */}
+        {/* Category — chips, with an inline add for a custom one */}
         <Field label="Category">
           {categoryGuess && !categoryTouched ? (
             <Text style={{ fontSize: theme.type.caption, color: colors.textMuted, marginBottom: 8 }}>
-              Suggested from the name — tap to change
+              Guessed from the name — tap a chip to change
             </Text>
           ) : null}
-          <Tappable
-            onPress={() => setCategorySheet(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Select category"
-            style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border, borderRadius: theme.radii.md, paddingHorizontal: 16, height: 48, flexDirection: 'row', alignItems: 'center' }}
-          >
-            {category && <Ionicons name={(categoryOptions.find(option => option.name === category)?.icon ?? 'pricetag-outline') as React.ComponentProps<typeof Ionicons>['name']} size={18} color={colors.textMuted} style={{ marginRight: 10 }} />}
-            <Text style={{ flex: 1, fontSize: theme.type.label, color: category ? colors.text : colors.textFaint }}>{category || 'Select a category'}</Text>
-            <Text style={{ fontSize: theme.type.caption, color: colors.accent, fontFamily: theme.fonts.medium, marginRight: 6 }}>Change</Text>
-            <Ionicons name="chevron-down" size={16} color={colors.textFaint} />
-          </Tappable>
-        </Field>
-
-        {/* Quick picks: the guess is usually right, so changing it is one tap */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -6, marginBottom: 16 }}>
-          {categoryOptions.slice(0, 6).map(option => {
-            const on = category === option.name;
-            return (
-              <Tappable
-                key={option.id}
-                onPress={() => { setCategory(option.name); setCategoryTouched(true); }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`Category ${option.name}`}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {categoryOptions.map(option => {
+              const on = category === option.name;
+              return (
+                <Tappable
+                  key={option.id}
+                  onPress={() => { setCategory(option.name); setCategoryTouched(true); }}
+                  haptic
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`Category ${option.name}`}
+                  style={{
+                    minHeight: 38,
+                    paddingHorizontal: 13,
+                    borderRadius: theme.radii.pill,
+                    borderWidth: 1,
+                    borderColor: on ? colors.accent : colors.border,
+                    backgroundColor: on ? colors.accentSoft : colors.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: theme.type.caption, color: on ? colors.accent : colors.text, fontFamily: theme.fonts.medium }}>
+                    {option.name}
+                  </Text>
+                </Tappable>
+              );
+            })}
+            {addingCategory ? (
+              <TextInput
+                value={newCategory}
+                onChangeText={setNewCategory}
+                autoFocus
+                autoCorrect={false}
+                autoCapitalize="words"
+                placeholder="New category…"
+                placeholderTextColor={colors.textFaint}
+                returnKeyType="done"
+                onSubmitEditing={confirmNewCategory}
+                onBlur={confirmNewCategory}
+                accessibilityLabel="New category name"
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  minHeight: 36,
+                  minWidth: 140,
+                  height: 38,
                   paddingHorizontal: 12,
                   borderRadius: theme.radii.pill,
                   borderWidth: 1,
-                  borderColor: on ? colors.accent : colors.border,
-                  backgroundColor: on ? colors.accentSoft : colors.surface,
+                  borderColor: colors.accent,
+                  backgroundColor: colors.surface,
+                  color: colors.text,
+                  fontSize: theme.type.caption,
+                }}
+              />
+            ) : (
+              <Tappable
+                onPress={() => setAddingCategory(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Add a custom category"
+                style={{
+                  minHeight: 38,
+                  paddingHorizontal: 13,
+                  borderRadius: theme.radii.pill,
+                  borderWidth: 1,
+                  borderStyle: 'dashed',
+                  borderColor: colors.borderStrong,
+                  backgroundColor: colors.surface,
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: theme.type.caption, color: on ? colors.accent : colors.text, fontFamily: theme.fonts.medium }}>
-                  {option.name}
+                <Text style={{ fontSize: theme.type.caption, color: colors.textMuted, fontFamily: theme.fonts.medium }}>
+                  + New
                 </Text>
               </Tappable>
-            );
-          })}
-        </View>
+            )}
+          </View>
+        </Field>
 
-        {/* Location */}
+        {/* Location — chips, with an inline add for a custom spot */}
         <Field label="Location">
-          <Tappable
-            onPress={() => setLocationSheet(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Select location"
-            style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border, borderRadius: theme.radii.md, paddingHorizontal: 16, height: 48, flexDirection: 'row', alignItems: 'center' }}
-          >
-            {location && <Ionicons name={(locationOptions.find(option => option.name === location)?.icon ?? 'location-outline') as React.ComponentProps<typeof Ionicons>['name']} size={18} color={colors.textMuted} style={{ marginRight: 10 }} />}
-            <Text style={{ flex: 1, fontSize: theme.type.label, color: location ? colors.text : colors.textFaint }}>{location || 'Where is it stored?'}</Text>
-            <Text style={{ fontSize: theme.type.caption, color: colors.accent, fontFamily: theme.fonts.medium, marginRight: 6 }}>Change</Text>
-            <Ionicons name="chevron-down" size={16} color={colors.textFaint} />
-          </Tappable>
-        </Field>
-
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -6, marginBottom: 16 }}>
-          {locationOptions.slice(0, 5).map(option => {
-            const on = location === option.name;
-            return (
-              <Tappable
-                key={option.id}
-                onPress={() => { setLocation(option.name); setLocationTouched(true); }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`Location ${option.name}`}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {locationOptions.map(option => {
+              const on = location === option.name;
+              return (
+                <Tappable
+                  key={option.id}
+                  onPress={() => { setLocation(option.name); setLocationTouched(true); }}
+                  haptic
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`Location ${option.name}`}
+                  style={{
+                    minHeight: 38,
+                    paddingHorizontal: 13,
+                    borderRadius: theme.radii.pill,
+                    borderWidth: 1,
+                    borderColor: on ? colors.accent : colors.border,
+                    backgroundColor: on ? colors.accentSoft : colors.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: theme.type.caption, color: on ? colors.accent : colors.text, fontFamily: theme.fonts.medium }}>
+                    {option.name}
+                  </Text>
+                </Tappable>
+              );
+            })}
+            {addingLocation ? (
+              <TextInput
+                value={newLocation}
+                onChangeText={setNewLocation}
+                autoFocus
+                autoCorrect={false}
+                autoCapitalize="words"
+                placeholder="e.g. Balcony shelf…"
+                placeholderTextColor={colors.textFaint}
+                returnKeyType="done"
+                onSubmitEditing={confirmNewLocation}
+                onBlur={confirmNewLocation}
+                accessibilityLabel="New location name"
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  minHeight: 36,
+                  minWidth: 140,
+                  height: 38,
                   paddingHorizontal: 12,
                   borderRadius: theme.radii.pill,
                   borderWidth: 1,
-                  borderColor: on ? colors.accent : colors.border,
-                  backgroundColor: on ? colors.accentSoft : colors.surface,
+                  borderColor: colors.accent,
+                  backgroundColor: colors.surface,
+                  color: colors.text,
+                  fontSize: theme.type.caption,
+                }}
+              />
+            ) : (
+              <Tappable
+                onPress={() => setAddingLocation(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Add a custom location"
+                style={{
+                  minHeight: 38,
+                  paddingHorizontal: 13,
+                  borderRadius: theme.radii.pill,
+                  borderWidth: 1,
+                  borderStyle: 'dashed',
+                  borderColor: colors.borderStrong,
+                  backgroundColor: colors.surface,
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: theme.type.caption, color: on ? colors.accent : colors.text, fontFamily: theme.fonts.medium }}>
-                  {option.name}
+                <Text style={{ fontSize: theme.type.caption, color: colors.textMuted, fontFamily: theme.fonts.medium }}>
+                  + New
                 </Text>
               </Tappable>
-            );
-          })}
-        </View>
+            )}
+          </View>
+        </Field>
 
         {/* Stock over time, from the log — explains the restock suggestion */}
         {isEdit && (() => {
@@ -591,119 +660,6 @@ export default function ItemFormScreen() {
       </View>
 
       {/* Category bottom sheet */}
-      {categorySheet && (
-      <PickerSheet
-        title="Category"
-        type="category"
-        options={categoryOptions}
-        selected={category}
-        onSelect={v => { setCategory(v); setCategoryTouched(true); setCategorySheet(false); }}
-        onCreate={value => { const option = addHouseOption('category', value, 'pricetag-outline'); if (option) { setCategory(option.name); setCategorySheet(false); } }}
-        onClose={() => setCategorySheet(false)}
-      />
-      )}
-
-      {/* Location bottom sheet */}
-      {locationSheet && (
-      <PickerSheet
-        title="Location"
-        type="location"
-        options={locationOptions}
-        selected={location}
-        onSelect={v => { setLocation(v); setLocationTouched(true); setLocationSheet(false); }}
-        onCreate={value => { const option = addHouseOption('location', value, 'location-outline'); if (option) { setLocation(option.name); setLocationSheet(false); } }}
-        onClose={() => setLocationSheet(false)}
-      />
-      )}
-
-      {/* Count sheet — reality, written down */}
-      <NativeSheet visible={countOpen} onClose={() => setCountOpen(false)}>
-        <View style={{ paddingHorizontal: 24, paddingTop: 4, paddingBottom: 32 }}>
-          <Text style={{ fontSize: theme.type.heading, color: colors.text, fontFamily: theme.fonts.display }}>
-            Count what is actually there
-          </Text>
-          <Text style={{ color: colors.textMuted, fontSize: theme.type.label, marginTop: 8, lineHeight: 21 }}>
-            Look in {location || 'the cupboard'} and type what you see. This replaces the number for everyone, not just this phone.
-          </Text>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, marginTop: 24 }}>
-            <Tappable
-              onPress={() => setCountDraft(Math.max(0, countDraft - 1))}
-              accessibilityRole="button"
-              accessibilityLabel="One less"
-              style={{ width: 52, height: 52, borderRadius: theme.radii.xl, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name="remove" size={22} color={colors.text} />
-            </Tappable>
-            <Text style={{ minWidth: 72, textAlign: 'center', fontSize: 44, color: colors.text, fontFamily: theme.fonts.monoMedium, fontVariant: ['tabular-nums'] }}>
-              {countDraft}
-            </Text>
-            <Tappable
-              onPress={() => setCountDraft(countDraft + 1)}
-              accessibilityRole="button"
-              accessibilityLabel="One more"
-              style={{ width: 52, height: 52, borderRadius: theme.radii.xl, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name="add" size={22} color={colors.accent} />
-            </Tappable>
-          </View>
-
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 20 }}>
-            {[0, 1, 2, 3, 5, 10].map(n => (
-              <Tappable
-                key={n}
-                onPress={() => { tapHaptic(); setCountDraft(n); }}
-                accessibilityRole="button"
-                accessibilityLabel={`Count ${n}`}
-                style={{
-                  minWidth: 44,
-                  height: 40,
-                  paddingHorizontal: 12,
-                  borderRadius: theme.radii.pill,
-                  borderWidth: 1,
-                  borderColor: countDraft === n ? colors.accent : colors.border,
-                  backgroundColor: countDraft === n ? colors.accentSoft : colors.surface,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text style={{ color: countDraft === n ? colors.accent : colors.text, fontFamily: theme.fonts.medium, fontSize: theme.type.label }}>{n}</Text>
-              </Tappable>
-            ))}
-          </View>
-
-          <Tappable
-            onPress={() => {
-              const previous = parseInt(qty, 10) || 0;
-              setQty(String(countDraft));
-              logConsumption(
-                existing!.id,
-                existing!.name,
-                countDraft - previous,
-                'counted',
-                countDraft,
-              );
-              setCountOpen(false);
-              showToast(
-                online === false
-                  ? `Counted ${countDraft} — saved here, syncs when back online`
-                  : `Counted ${countDraft}`,
-                false,
-              );
-            }}
-            haptic
-            hapticStyle="confirm"
-            accessibilityRole="button"
-            accessibilityLabel={`Save the count of ${countDraft}`}
-            style={{ marginTop: 24, backgroundColor: colors.accent, borderRadius: theme.radii.md, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Text style={{ color: colors.onAccent, fontSize: theme.type.md, fontFamily: theme.fonts.medium }}>
-              Counted {countDraft}
-            </Text>
-          </Tappable>
-        </View>
-      </NativeSheet>
-
       {/* Photo expanded view */}
       <NativeSheet visible={photoOpen} onClose={() => setPhotoOpen(false)}>
         <View style={{ paddingHorizontal: 24, paddingTop: 4, paddingBottom: 24, alignItems: 'center' }}>
@@ -782,34 +738,6 @@ export default function ItemFormScreen() {
       </Animated.View>
     </KeyboardAvoidingView>
     </BottomSheetModalProvider>
-  );
-}
-
-/** How much to trust the number: when it was last counted, and whether the
- *  phone is offline right now. */
-function CountAge() {
-  const colors = useColors();
-  const online = useOnline();
-  const { consumptionLogs } = useOpenPantryStore();
-  const { itemId } = useLocalSearchParams<{ itemId?: string }>();
-
-  const lastCount = consumptionLogs
-    .filter(l => l.inventory_id === itemId && l.action === 'counted')
-    .sort((a, b) => new Date(b.consumed_at).getTime() - new Date(a.consumed_at).getTime())[0];
-
-  if (!online) {
-    return (
-      <Text style={{ fontSize: theme.type.caption, color: colors.warning, marginTop: 10 }}>
-        Not connected — this may be out of date
-      </Text>
-    );
-  }
-  if (!lastCount) return null;
-  const days = Math.floor((Date.now() - new Date(lastCount.consumed_at).getTime()) / 86400000);
-  return (
-    <Text style={{ fontSize: theme.type.caption, color: colors.textMuted, marginTop: 10 }}>
-      Counted {days <= 0 ? 'today' : `${days} day${days === 1 ? '' : 's'} ago`}
-    </Text>
   );
 }
 
