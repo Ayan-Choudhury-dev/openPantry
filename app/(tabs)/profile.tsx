@@ -8,7 +8,6 @@ import * as Sharing from 'expo-sharing';
 import { Tappable } from '../../components/ui/tappable';
 import { CollapsibleHeaderBar, LargeTitle, useCollapsibleHeader, useHeaderContentInset } from '../../components/CollapsibleHeader';
 import { uploadAvatar } from '@/lib/upload';
-import { useOpenPantryStore } from '../../store/useOpenPantryStore';
 
 import { Heading } from '@/components/ui/heading';
 import { Text } from '@/components/ui/text';
@@ -22,7 +21,7 @@ import { getServerConfig } from '@/lib/serverConfig';
 import { currentVersion, useUpdateFlow, hasSavedApk } from '@/lib/updates';
 import { showInstallReady } from '@/lib/updateNotifications';
 import { useDevFlags } from '@/lib/devFlags';
-import { flushLocalSave } from '@/store/useOpenPantryStore';
+import { flushLocalSave, useOpenPantryStore } from '@/store/useOpenPantryStore';
 import { showDialog, showToast } from '@/lib/overlay';
 import { HouseAvatar } from '@/components/HouseAvatar';
 import { initialsFor } from '@/lib/initials';
@@ -39,7 +38,7 @@ function timeAgo(iso: string): string {
 }
 
 export default function ProfileScreen() {
-  const { profile, house, inventory, importCSV, signOut, loadHouseData, setAvatar, setName, renameHouse, leaveHouse, setHouseImage, lastSyncedAt } = useOpenPantryStore();
+  const { profile, house, inventory, importCSV, signOut, addToShoppingList, loadHouseData, setAvatar, setName, renameHouse, leaveHouse, setHouseImage, lastSyncedAt } = useOpenPantryStore();
   const colors = useColors();
   const appearanceMode = useAppearance(s => s.mode);
   const setAppearanceMode = useAppearance(s => s.setMode);
@@ -54,6 +53,7 @@ export default function ProfileScreen() {
   const toggleDevRealtime = useDevFlags(s => s.toggleRealtime);
   const devSuggestions = useDevFlags(s => s.suggestions);
   const toggleDevSuggestions = useDevFlags(s => s.toggleSuggestions);
+  const setDevOpenShareSheet = useOpenPantryStore(s => s.setDevOpenShareSheet);
   const updatePhase = useUpdateFlow(s => s.phase);
   const updateInfo = useUpdateFlow(s => s.info);
   const updateProgress = useUpdateFlow(s => s.progress);
@@ -158,6 +158,26 @@ export default function ProfileScreen() {
         ? 'Sample items were already there'
         : `Added ${added} items${serverConnected ? ' · pushed to server' : ''}`,
     );
+  };
+
+  const handleTestHandoff = () => {
+    const store = useOpenPantryStore.getState();
+    const samples = [
+      { name: 'Milk', category: 'Dairy', location: 'Fridge', qty: 2 },
+      { name: 'Bread', category: 'Grains', location: 'Pantry', qty: 1 },
+      { name: 'Eggs', category: 'Dairy', location: 'Fridge', qty: 6 },
+      { name: 'Dish soap', category: 'Cleaning', location: 'Cupboard', qty: 1 },
+    ];
+    const existing = new Set(store.shoppingList.map(item => item.name.toLowerCase()));
+    let seeded = 0;
+    for (const sample of samples) {
+      if (existing.has(sample.name.toLowerCase())) continue;
+      addToShoppingList(sample.name, undefined, sample.qty);
+      seeded += 1;
+    }
+    if (seeded > 0) void flushLocalSave();
+    setDevOpenShareSheet(true);
+    router.navigate('/(tabs)/shopping');
   };
 
   const handleRestartOnboarding = () => {
@@ -522,6 +542,14 @@ export default function ProfileScreen() {
           label="Seed sample pantry"
           value="14 groceries"
           onPress={() => { void handleSeedData(); }}
+        />
+        <Divider />
+        <Divider />
+        <SettingRow
+          icon="basket-outline"
+          label="Test grocery hand-off"
+          value="seeds + opens sheet"
+          onPress={handleTestHandoff}
         />
         <Divider />
         <SettingRow

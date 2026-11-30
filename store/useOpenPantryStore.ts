@@ -161,6 +161,9 @@ interface openPantryState {
   /** The grocery app this household orders from, picked once from the phone. */
   pinnedGroceryApp: { label: string; packageName: string } | null;
   setPinnedGroceryApp: (app: { label: string; packageName: string } | null) => void;
+  /** Developer: presents the grocery hand-off sheet on the Shopping tab. */
+  devOpenShareSheet: boolean;
+  setDevOpenShareSheet: (open: boolean) => void;
   /** ISO timestamp of the last successful push to the self-hosted server. */
   lastSyncedAt: string | null;
   lastPantryUpdate: {
@@ -273,6 +276,7 @@ export const useOpenPantryStore = create<openPantryState>((set, get) => ({
   serverConfigured: false,
   listHintSeen: false,
   pinnedGroceryApp: null,
+  devOpenShareSheet: false,
   lastSyncedAt: null,
   lastPantryUpdate: null,
 
@@ -314,6 +318,7 @@ export const useOpenPantryStore = create<openPantryState>((set, get) => ({
   clearSyncError: () => set({ syncError: null }),
   setListHintSeen: seen => set({ listHintSeen: seen }),
   setPinnedGroceryApp: app => set({ pinnedGroceryApp: app }),
+  setDevOpenShareSheet: open => set({ devOpenShareSheet: open }),
 
   setAvatar: (url) => {
     const { profile } = get();

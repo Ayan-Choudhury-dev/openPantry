@@ -20,6 +20,7 @@ import * as Clipboard from 'expo-clipboard';
 import { SyncStatusChip } from '@/components/SyncStatusChip';
 import { commaList } from '@/lib/listExport';
 import { appsSupported, getLaunchableApps, openApp, type LaunchableApp } from '../../modules/openpantry-apps';
+import { flushLocalSave } from '../../store/useOpenPantryStore';
 import { toggleHaptic, confirmHaptic } from '@/lib/haptics';
 
 const PAD = 24;
@@ -313,6 +314,15 @@ export default function ShoppingScreen() {
   const [picking, setPicking] = useState(false);
   const [launchable, setLaunchable] = useState<LaunchableApp[] | null>(null);
   const [appSearch, setAppSearch] = useState('');
+  const devOpenShareSheet = useOpenPantryStore(s => s.devOpenShareSheet);
+  const setDevOpenShareSheet = useOpenPantryStore(s => s.setDevOpenShareSheet);
+
+  // Developer menu can drive the hand-off sheet directly.
+  useEffect(() => {
+    if (!devOpenShareSheet) return;
+    shareSheetRef.current?.present();
+    setDevOpenShareSheet(false);
+  }, [devOpenShareSheet, setDevOpenShareSheet]);
   const [addItemSearch, setAddItemSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [snackbar, setSnackbar] = useState<{ message: string; canUndo?: boolean } | null>(null);
