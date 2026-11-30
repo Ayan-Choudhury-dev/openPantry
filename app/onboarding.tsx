@@ -12,7 +12,7 @@ import {
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useGleanStore, flushLocalSave } from '../store/useGleanStore';
+import { useOpenPantryStore, flushLocalSave } from '../store/useOpenPantryStore';
 import { Tappable } from '../components/ui/tappable';
 import { Text } from '../components/ui/text';
 import { theme } from '@/constants/theme';
@@ -86,7 +86,7 @@ function GroceryHero() {
 }
 
 export default function OnboardingScreen() {
-  const { profile, signUp, createHouse, addInventoryItem } = useGleanStore();
+  const { profile, signUp, createHouse, addInventoryItem } = useOpenPantryStore();
   const colors = useColors();
   const insets = useSafeAreaInsets();
 
@@ -153,7 +153,7 @@ export default function OnboardingScreen() {
         return;
       }
 
-      const { profile: p } = useGleanStore.getState();
+      const { profile: p } = useOpenPantryStore.getState();
       let houseId = p?.house_id ?? null;
       if (p && !houseId) {
         const created = await createHouse(effectiveHouseName);
@@ -173,7 +173,7 @@ export default function OnboardingScreen() {
       if (server) {
         await saveServerConfig(server);
         initSupabase(server);
-        await useGleanStore.getState().syncNow();
+        await useOpenPantryStore.getState().syncNow();
       }
 
       // Write the new pantry before the tabs mount. The mirror is debounced, and
@@ -246,7 +246,7 @@ export default function OnboardingScreen() {
                   Your kitchen, remembered.
                 </Text>
                 <Text style={{ color: colors.textMuted, fontSize: theme.type.md, marginTop: 10, textAlign: 'center', lineHeight: 22 }}>
-                  Glean keeps track of what you have, so you shop once and stop running out.
+                  openPantry keeps track of what you have, so you shop once and stop running out.
                 </Text>
                 <GroceryHero />
               </View>
@@ -469,7 +469,7 @@ export default function OnboardingScreen() {
                     keyboardType="url"
                   />
                   <Text style={{ color: colors.textFaint, fontSize: theme.type.caption, lineHeight: 18 }}>
-                    The address you open your Glean server on. Not running one yet? Skip this and set it up later in Settings.
+                    The address you open your openPantry server on. Not running one yet? Skip this and set it up later in Settings.
                   </Text>
                 </View>
               )}

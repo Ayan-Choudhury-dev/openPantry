@@ -1,4 +1,4 @@
-Glean is a local-first pantry tracker. Keep track of what is in your kitchen,
+openPantry is a local-first pantry tracker. Keep track of what is in your kitchen,
 know what is running low, and build a shopping list - all stored on your device,
 with no account and no server.
 
@@ -28,7 +28,7 @@ Everything lives in a local SQLite database on the phone. No internet
 connection is required, there is no sign-in, and nothing is uploaded.
 
 Restock suggestions that mean something
-Glean watches what you actually use and only suggests buying something again
+openPantry watches what you actually use and only suggests buying something again
 when the history says it will run out - not just because the count is low. Each
 item shows its stock over the last month and how fast it goes.
 
@@ -44,5 +44,5 @@ PRIVACY
 No account, no tracking, no ads. Your data stays on your device unless you
 choose to connect your own server.
 
-Glean is free software, licensed under Apache-2.0. Source code:
-https://github.com/Ayan-Choudhury-dev/Glean
+openPantry is free software, licensed under Apache-2.0. Source code:
+https://github.com/Ayan-Choudhury-dev/openPantry

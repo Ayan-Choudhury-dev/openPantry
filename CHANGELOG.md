@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+
+- The project is now openPantry. Same app, same features, new name: the Android
+  package, deep links (`openpantry://`), the repository and every doc follow.
+  Existing installs of 1.0.x must uninstall before updating — the package id
+  changed, which also means local data does not carry over.
+- The self-hosted server renamed to match, and a fresh install self-bootstraps
+  its schema through the browser import; the server on warthog was reset to the
+  new name (its data was empty).
+
 ## 1.0.18
 
 - Saving an edit keeps you on the item instead of throwing you back to the list.

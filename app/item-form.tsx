@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeSheet } from '../components/NativeSheet';
 import { PickerSheet } from '../components/PickerSheet';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
-import { DEFAULT_HOUSE_OPTIONS, HouseOption, HouseOptionType, useGleanStore } from '../store/useGleanStore';
+import { DEFAULT_HOUSE_OPTIONS, HouseOption, HouseOptionType, useOpenPantryStore } from '../store/useOpenPantryStore';
 import { Tappable } from '../components/ui/tappable';
 import { Text } from '../components/ui/text';
 import { AnimatedNumber } from '../components/animated-number';
@@ -39,7 +39,7 @@ export default function ItemFormScreen() {
   const online = useOnline();
   const { itemId } = useLocalSearchParams<{ itemId?: string }>();
   const { inventory, consumptionLogs, addInventoryItem, editInventoryItem, deleteInventoryItem,
-          addToShoppingList, logConsumption, houseOptions, addHouseOption, shoppingList, house } = useGleanStore();
+          addToShoppingList, logConsumption, houseOptions, addHouseOption, shoppingList, house } = useOpenPantryStore();
 
   const existing = itemId ? inventory.find(i => i.id === itemId) : null;
   const isEdit = !!existing;
@@ -789,7 +789,7 @@ export default function ItemFormScreen() {
 function CountAge() {
   const colors = useColors();
   const online = useOnline();
-  const { consumptionLogs } = useGleanStore();
+  const { consumptionLogs } = useOpenPantryStore();
   const { itemId } = useLocalSearchParams<{ itemId?: string }>();
 
   const lastCount = consumptionLogs

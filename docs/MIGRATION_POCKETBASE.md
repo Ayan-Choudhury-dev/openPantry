@@ -44,7 +44,7 @@ Option 1 is the only one that does not touch user data on the device.
 
 ### Phase 0 — the token gate (done, independent of this)
 
-nginx compares `GLEAN_TOKEN`; the app sends it as the key. This closes the open
+nginx compares `OPENPANTRY_TOKEN`; the app sends it as the key. This closes the open
 API without waiting for a migration, and it is the security floor either way.
 
 ### Phase 1 — schema and rules (no app changes)

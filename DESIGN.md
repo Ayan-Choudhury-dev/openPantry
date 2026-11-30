@@ -1,6 +1,6 @@
 # Design system
 
-Glean is a quiet, Airbnb-leaning product UI: white surfaces, one accent colour,
+openPantry is a quiet, Airbnb-leaning product UI: white surfaces, one accent colour,
 soft elevation, generous type. This file records the tokens and the rules that
 keep screens consistent. `constants/theme.ts` is the source of truth; if the two
 disagree, the code wins and this file is wrong.

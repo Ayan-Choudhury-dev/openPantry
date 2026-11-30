@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Glean — household</title>
+<title>openPantry — household</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FF385C'/%3E%3Cpath d='M8 20h16M8 14h16M8 26h10' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -121,7 +121,7 @@
 <div class="wrap">
 <main>
   <header>
-    <h1 id="title">Glean</h1>
+    <h1 id="title">openPantry</h1>
     <span class="who" id="who"></span>
     <button class="quiet hidden" id="signout">Sign out</button>
   </header>
@@ -186,7 +186,7 @@
       <form class="pad">
         <label for="new-email">Email</label>
         <input id="new-email" type="email" autocomplete="off" required>
-        <p class="meta" style="margin:8px 0 0">Glean makes a one-time passphrase. Give it to them; they set their own password on the phone.</p>
+        <p class="meta" style="margin:8px 0 0">openPantry makes a one-time passphrase. Give it to them; they set their own password on the phone.</p>
         <div style="margin-top:18px;display:flex;gap:8px">
           <button class="primary" type="submit">Create account</button>
           <button type="button" id="add-cancel">Cancel</button>
@@ -226,7 +226,7 @@
           <span class="mono" id="address"></span>
           <button class="quiet" id="copy-address">Copy address</button>
         </div>
-        <p class="meta" style="margin:12px 0 0">Scan this with the phone's camera app — it opens Glean with the address and code already filled in.</p>
+        <p class="meta" style="margin:12px 0 0">Scan this with the phone's camera app — it opens openPantry with the address and code already filled in.</p>
       </div>
     </div>
   </section>
@@ -364,7 +364,7 @@ el('make-code').addEventListener('click', async () => {
       expires_at: new Date(expiresAt).toISOString(),
     });
 
-    const payload = `glean://join?server=${encodeURIComponent(window.location.origin)}&code=${code}`;
+    const payload = `openpantry://join?server=${encodeURIComponent(window.location.origin)}&code=${code}`;
     const qr = qrcode(0, 'M');
     qr.addData(payload);
     qr.make();
@@ -416,7 +416,7 @@ async function render() {
   }
 
   const house = houses.items[0];
-  el('title').textContent = house?.name ?? 'Glean';
+  el('title').textContent = house?.name ?? 'openPantry';
   el('tagline').textContent = house
     ? `${inventory.length} item${inventory.length === 1 ? '' : 's'} shared with everyone here.`
     : 'No pantry on this server yet.';
@@ -493,7 +493,7 @@ el('claim-form').addEventListener('submit', async event => {
   button.disabled = true;
   button.textContent = 'Setting…';
   try {
-    const res = await fetch(`/api/glean/claim?code=${encodeURIComponent(invite)}`, {
+    const res = await fetch(`/api/openpantry/claim?code=${encodeURIComponent(invite)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: invite, password }),
@@ -517,7 +517,7 @@ el('claim-form').addEventListener('submit', async event => {
 });
 
 /* ── Boot ────────────────────────────────────────────────────────────────── */
-el('foot').textContent = `Glean · ${window.location.host}`;
+el('foot').textContent = `openPantry · ${window.location.host}`;
 
 const invite = new URLSearchParams(window.location.search).get('invite') || '';
 if (invite) {

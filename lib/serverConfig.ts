@@ -21,7 +21,7 @@ export interface ServerConfig {
 }
 
 /** The bundled server accepts any key; this is the value we fill in for people. */
-export const DEFAULT_SERVER_KEY = 'glean';
+export const DEFAULT_SERVER_KEY = 'openpantry';
 
 /** Accept "box.local:8000", "http://box.local:8000/", "https://x.dev". */
 export function normalizeAddress(raw: string): string {

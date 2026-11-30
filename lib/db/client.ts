@@ -8,9 +8,9 @@ import type {
   ShoppingItem,
   ConsumptionLog,
   HouseOption,
-} from '../../store/useGleanStore';
+} from '../../store/useOpenPantryStore';
 
-const DB_NAME = 'glean.db';
+const DB_NAME = 'openpantry.db';
 const LAST_HOUSE_KEY = 'last_house_id';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;

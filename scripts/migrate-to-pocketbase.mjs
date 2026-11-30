@@ -14,7 +14,7 @@
 // alphanumerics, and rewriting them would mean migrating every device too.
 
 const OLD_URL = (process.env.OLD_URL ?? '').replace(/\/+$/, '');
-const OLD_KEY = process.env.OLD_KEY ?? 'glean';
+const OLD_KEY = process.env.OLD_KEY ?? 'openpantry';
 const PB_URL = (process.env.PB_URL ?? 'http://localhost:8090').replace(/\/+$/, '');
 const PB_USER = process.env.PB_USER;
 const PB_PASSWORD = process.env.PB_PASSWORD;

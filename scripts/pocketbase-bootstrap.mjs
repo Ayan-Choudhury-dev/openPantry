@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 //
-// Create the Glean collections in a fresh PocketBase.
+// Create the openPantry collections in a fresh PocketBase.
 //
 //   PB_URL=http://localhost:8090 \
 //   PB_ADMIN_EMAIL=you@example.com \

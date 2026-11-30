@@ -5,8 +5,8 @@ import { accents, darkColors, lightColors, type AccentKey, type AppColors } from
 
 export type AppearanceMode = 'system' | 'light' | 'dark';
 
-const MODE_KEY = 'glean:appearance';
-const ACCENT_KEY = 'glean:accent';
+const MODE_KEY = 'openpantry:appearance';
+const ACCENT_KEY = 'openpantry:accent';
 
 function applyScheme(mode: AppearanceMode) {
   // Forcing the scheme makes useColorScheme() and NativeWind `dark:` follow it.

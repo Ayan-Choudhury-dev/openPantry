@@ -1,6 +1,6 @@
-# Contributing to Glean
+# Contributing to openPantry
 
-Thanks for helping. Glean is a local-first pantry app; keep changes small and
+Thanks for helping. openPantry is a local-first pantry app; keep changes small and
 focused.
 
 ## Before you start

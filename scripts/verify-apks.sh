@@ -27,13 +27,13 @@ for abi in arm64-v8a armeabi-v7a; do
     exit 1
   fi
 
-  dest="$OUT/glean-$VERSION-$abi.apk"
+  dest="$OUT/openpantry-$VERSION-$abi.apk"
   cp "$src" "$dest"
 
   listing="$(unzip -l "$dest")"
   for lib in "${REQUIRED[@]}"; do
     if ! grep -q "lib/$abi/$lib" <<<"$listing"; then
-      echo "glean-$VERSION-$abi.apk is missing lib/$abi/$lib" >&2
+      echo "openpantry-$VERSION-$abi.apk is missing lib/$abi/$lib" >&2
       exit 1
     fi
   done

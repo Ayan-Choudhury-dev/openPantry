@@ -8,7 +8,7 @@ import { Tappable } from '../components/ui/tappable';
 import { Text } from '../components/ui/text';
 import { PickerSheet } from '../components/PickerSheet';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
-import { useGleanStore, type InventoryItem } from '../store/useGleanStore';
+import { useOpenPantryStore, type InventoryItem } from '../store/useOpenPantryStore';
 import { lookupProduct } from '../lib/productLookup';
 import { theme } from '@/constants/theme';
 import { useColors } from '@/lib/appearance';
@@ -37,7 +37,7 @@ type Pending = {
 };
 
 export default function ScanScreen() {
-  const { inventory, houseOptions, addInventoryItem, editInventoryItem, restockInventory, logConsumption, addHouseOption } = useGleanStore();
+  const { inventory, houseOptions, addInventoryItem, editInventoryItem, restockInventory, logConsumption, addHouseOption } = useOpenPantryStore();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
@@ -195,7 +195,7 @@ export default function ScanScreen() {
           Camera access needed
         </Text>
         <Text style={{ fontSize: theme.type.label, color: colors.textMuted, textAlign: 'center' }}>
-          Glean uses the camera to scan product barcodes.
+          openPantry uses the camera to scan product barcodes.
         </Text>
         <Tappable
           onPress={permission.canAskAgain ? requestPermission : () => Linking.openSettings()}

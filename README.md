@@ -1,4 +1,4 @@
-# Glean
+# openPantry
 
 A local-first pantry and shopping list app built with Expo and React Native.
 Track what's in your kitchen, know what's running low, and build a shopping
@@ -23,12 +23,12 @@ list — all stored on your device. No account, no server, no tracking.
 
 ## Download
 
-Grab the APK from the [latest release](https://github.com/Ayan-Choudhury-dev/Glean/releases/latest).
+Grab the APK from the [latest release](https://github.com/Ayan-Choudhury-dev/openPantry/releases/latest).
 
 | Your phone | File |
 |---|---|
-| Most phones from ~2017 onward | `glean-<version>-arm64-v8a.apk` — smallest download |
-| Older 32-bit phones | `glean-<version>-armeabi-v7a.apk` — widest compatibility |
+| Most phones from ~2017 onward | `openpantry-<version>-arm64-v8a.apk` — smallest download |
+| Older 32-bit phones | `openpantry-<version>-armeabi-v7a.apk` — widest compatibility |
 
 If you're not sure, try the `arm64-v8a` build first. If Android says
 "App not installed", use the `armeabi-v7a` one.
@@ -48,8 +48,8 @@ If you're not sure, try the `arm64-v8a` build first. If Android says
 ### 1. Clone + install
 
 ```bash
-git clone https://github.com/Ayan-Choudhury-dev/Glean.git
-cd Glean
+git clone https://github.com/Ayan-Choudhury-dev/openPantry.git
+cd openPantry
 npm install
 ```
 
@@ -102,7 +102,7 @@ app/
   house-setup.tsx    # Create your pantry
   item-form.tsx      # Add / edit inventory item
 store/
-  useGleanStore.ts   # Zustand store (profile, pantry, shopping list, logs)
+  useOpenPantryStore.ts   # Zustand store (profile, pantry, shopping list, logs)
 lib/
   db/                # SQLite schema + local client
   sync.ts            # push/pull, routed to whichever backend is configured
@@ -119,7 +119,7 @@ Makefile             # Developer shortcuts (make install / android / backend-up)
 
 ## Self-hosting (optional)
 
-Glean is local-first and needs no server. To sync across devices, run the
+openPantry is local-first and needs no server. To sync across devices, run the
 bundled PocketBase on any Docker host — see
 [Install → step 3](#3-run-the-backend-optional) and
 [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md).

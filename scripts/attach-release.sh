@@ -17,7 +17,7 @@ fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TAG="v$VERSION"
-APKS=("$ROOT/dist/release/glean-$VERSION-arm64-v8a.apk" "$ROOT/dist/release/glean-$VERSION-armeabi-v7a.apk")
+APKS=("$ROOT/dist/release/openpantry-$VERSION-arm64-v8a.apk" "$ROOT/dist/release/openpantry-$VERSION-armeabi-v7a.apk")
 
 for apk in "${APKS[@]}"; do
   if [[ ! -f "$apk" ]]; then
@@ -30,6 +30,6 @@ if gh release view "$TAG" >/dev/null 2>&1; then
   gh release upload "$TAG" "${APKS[@]}" --clobber
   echo "uploaded to existing $TAG"
 else
-  gh release create "$TAG" "${APKS[@]}" --title "Glean $VERSION" --generate-notes
+  gh release create "$TAG" "${APKS[@]}" --title "openPantry $VERSION" --generate-notes
   echo "created $TAG"
 fi

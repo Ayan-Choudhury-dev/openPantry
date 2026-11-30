@@ -8,7 +8,7 @@ import * as Sharing from 'expo-sharing';
 import { Tappable } from '../../components/ui/tappable';
 import { CollapsibleHeaderBar, LargeTitle, useCollapsibleHeader, useHeaderContentInset } from '../../components/CollapsibleHeader';
 import { uploadAvatar } from '@/lib/upload';
-import { useGleanStore } from '../../store/useGleanStore';
+import { useOpenPantryStore } from '../../store/useOpenPantryStore';
 
 import { Heading } from '@/components/ui/heading';
 import { Text } from '@/components/ui/text';
@@ -22,7 +22,7 @@ import { getServerConfig } from '@/lib/serverConfig';
 import { currentVersion, useUpdateFlow, hasSavedApk } from '@/lib/updates';
 import { showInstallReady } from '@/lib/updateNotifications';
 import { useDevFlags } from '@/lib/devFlags';
-import { flushLocalSave } from '@/store/useGleanStore';
+import { flushLocalSave } from '@/store/useOpenPantryStore';
 import { showDialog, showToast } from '@/lib/overlay';
 import { HouseAvatar } from '@/components/HouseAvatar';
 import { initialsFor } from '@/lib/initials';
@@ -39,7 +39,7 @@ function timeAgo(iso: string): string {
 }
 
 export default function ProfileScreen() {
-  const { profile, house, inventory, importCSV, signOut, loadHouseData, setAvatar, setName, renameHouse, leaveHouse, setHouseImage, lastSyncedAt } = useGleanStore();
+  const { profile, house, inventory, importCSV, signOut, loadHouseData, setAvatar, setName, renameHouse, leaveHouse, setHouseImage, lastSyncedAt } = useOpenPantryStore();
   const colors = useColors();
   const appearanceMode = useAppearance(s => s.mode);
   const setAppearanceMode = useAppearance(s => s.setMode);
@@ -127,7 +127,7 @@ export default function ProfileScreen() {
 
   /** Boilerplate pantry for exercising flows, and for a fresh server. */
   const handleSeedData = async () => {
-    const { inventory, addInventoryItem, syncNow } = useGleanStore.getState();
+    const { inventory, addInventoryItem, syncNow } = useOpenPantryStore.getState();
     const have = new Set(inventory.map(i => i.name.toLowerCase()));
     const seed: { name: string; qty: number; category: string; location: string }[] = [
       { name: 'Milk', qty: 2, category: 'Dairy', location: 'Fridge' },
@@ -241,7 +241,7 @@ export default function ProfileScreen() {
         showDialog({ title: 'Export unavailable', message: 'Sharing is not supported on this platform.', cancelLabel: null });
         return;
       }
-      const file = new File(Paths.cache, 'glean-inventory.csv');
+      const file = new File(Paths.cache, 'openpantry-inventory.csv');
       if (file.exists) file.delete();
       file.create();
       file.write(buildCsv());
@@ -467,7 +467,7 @@ export default function ProfileScreen() {
           }}
         />
         <Divider />
-        <SettingRow icon="help-circle-outline" label="Send feedback" onPress={() => Linking.openURL('mailto:hello@glean.app?subject=Glean%20feedback')} />
+        <SettingRow icon="help-circle-outline" label="Send feedback" onPress={() => Linking.openURL('mailto:hello@openpantry.app?subject=openPantry%20feedback')} />
       </Card>
 
       {/* ── This device ───────────────────────────────────────────────────────────── */}
@@ -568,7 +568,7 @@ export default function ProfileScreen() {
         <VStack className="px-6 pt-2 pb-10" space="lg">
           <VStack space="xs">
             <Heading size="md">Household name</Heading>
-            <Text className="text-sm text-muted dark:text-[#B3B3B3]">This is what members see across Glean.</Text>
+            <Text className="text-sm text-muted dark:text-[#B3B3B3]">This is what members see across openPantry.</Text>
           </VStack>
           <TextInput
             className="bg-surfaceMuted dark:bg-[#2A2A2A] border border-line dark:border-[#333333] rounded-xl px-4 h-12 text-base text-ink dark:text-[#F2F2F2]"

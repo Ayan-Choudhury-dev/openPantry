@@ -1,13 +1,13 @@
 # Data imports and exports
 
-Glean stores your pantry in a local SQLite database. CSV is the only import and
+openPantry stores your pantry in a local SQLite database. CSV is the only import and
 export format. There is no account and no cloud import.
 
 In the app: **Settings (Profile tab) → Import / Export**.
 
 ## Export
 
-The export tab writes the current inventory to `glean-inventory.csv` in the app
+The export tab writes the current inventory to `openpantry-inventory.csv` in the app
 cache and opens the system share sheet, so you can save or send the file.
 
 The header is always:

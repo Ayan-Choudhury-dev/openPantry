@@ -20,7 +20,7 @@ license      Apache-2.0, NOTICE
 
 ## Before the first public post
 
-1. **Rotate the server credentials.** `admin@glean.local` and the household
+1. **Rotate the server credentials.** `admin@openpantry.local` and the household
    accounts have been shared in plain text during development. Change the
    superuser in `/_/`, and set a new password for each household account.
 2. **Decide on the signing key.** GitHub APKs are debug-signed. F-Droid signs
@@ -35,7 +35,7 @@ license      Apache-2.0, NOTICE
 
 ## F-Droid
 
-The recipe in `metadata/io.github.ayanchoudhurydev.glean.yml` has never run on
+The recipe in `metadata/io.github.ayanchoudhurydev.openpantry.yml` has never run on
 their buildserver. Expect two or three rounds, in this order of likelihood:
 
 ```
@@ -65,4 +65,4 @@ web pantry     the server page manages the household, not the stock
   clobber, and the later write wins.
 - Restock suggestions need history. A new pantry suggests nothing until items
   have been used twice, or untouched for three weeks.
-- The joining QR needs a phone on a build that handles `glean://join`.
+- The joining QR needs a phone on a build that handles `openpantry://join`.

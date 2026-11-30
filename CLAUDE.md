@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Glean is a local-first pantry / shopping-list app: Expo SDK 58, React Native 0.88,
+openPantry is a local-first pantry / shopping-list app: Expo SDK 58, React Native 0.88,
 Expo Router, TypeScript, Zustand, `expo-sqlite`. Syncing to a self-hosted server is
 optional and off by default. Read `docs/ARCHITECTURE.md` before changing storage,
 sync, or the data model, and `AGENTS.md` before changing components or styling.
@@ -37,14 +37,14 @@ Layers, top to bottom:
 ```
 app/*.tsx            Expo Router screens. Render state, dispatch store actions.
                      No SQLite or network calls directly.
-store/useGleanStore.ts  Zustand store. In-memory truth for the session; all
+store/useOpenPantryStore.ts  Zustand store. In-memory truth for the session; all
                      mutations live here as actions.
 lib/db/              client.ts (queries, snapshot save/load), schema.ts (DDL)
 lib/sync.ts          The one network seam: pushHouse / pullHouse / pairing
 ```
 
 Write path: an action mutates memory, a subscription at the bottom of
-`useGleanStore.ts` notices the changed slices, debounces 300 ms, then calls
+`useOpenPantryStore.ts` notices the changed slices, debounces 300 ms, then calls
 `localSaveHouse(houseId, snapshot)` and, only when a server is configured,
 `pushHouse(houseId)`. `localSaveHouse` is a full snapshot in one transaction —
 delete every row for the house, reinsert — not a delta. `localLoadHouse` refuses a

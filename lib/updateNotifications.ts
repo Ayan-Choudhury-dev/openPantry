@@ -10,8 +10,8 @@ import * as Notifications from 'expo-notifications';
  * next step.
  */
 
-const CHANNEL_ID = 'glean-updates';
-const NOTIFICATION_ID = 'glean-update-ready';
+const CHANNEL_ID = 'openpantry-updates';
+const NOTIFICATION_ID = 'openpantry-update-ready';
 
 let prepared = false;
 
@@ -35,14 +35,14 @@ async function prepare(): Promise<boolean> {
   }
 }
 
-/** "Glean 1.0.10 is ready to install" — tapping opens the app. */
+/** "openPantry 1.0.10 is ready to install" — tapping opens the app. */
 export async function showInstallReady(version: string): Promise<void> {
   if (!(await prepare())) return;
   try {
     await Notifications.scheduleNotificationAsync({
       identifier: NOTIFICATION_ID,
       content: {
-        title: `Glean ${version} is ready to install`,
+        title: `openPantry ${version} is ready to install`,
         body: 'Tap to finish. Your pantry is kept.',
         autoDismiss: true,
         data: { kind: 'update-ready' },

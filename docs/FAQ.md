@@ -14,7 +14,7 @@ live there. There is no cloud copy.
 No. There is no sign-up, no email, no login. On first launch you enter a name
 and a pantry name, and that is it.
 
-### Does Glean send anything to a server?
+### Does openPantry send anything to a server?
 
 Not by default. Two exceptions, both visible in the code:
 
@@ -32,7 +32,7 @@ Export a CSV first if you care about the contents.
 
 Two options:
 
-1. **CSV.** Settings → **Export** writes `glean-inventory.csv` and opens the
+1. **CSV.** Settings → **Export** writes `openpantry-inventory.csv` and opens the
    share sheet; move it to the new phone, then paste its contents into the
    **Import CSV** box on the new device. The file has four columns —
    `Name,Quantity,Category,Location` — so photos, barcodes, shopping-list
@@ -89,14 +89,14 @@ key has not changed. There is no in-app installer.
 
 ### Why not use Expo Go?
 
-Glean depends on native modules (`expo-sqlite`, `expo-camera`,
+openPantry depends on native modules (`expo-sqlite`, `expo-camera`,
 `expo-image-picker`, `expo-haptics`, `expo-sharing`, `expo-file-system`) that
 Expo Go does not include. Build a dev client with `npx expo run:android`.
 
 ### Can I use it on the web?
 
 Not the real app. The self-hosted backend serves a read-only dashboard; running
-the Glean UI in a browser would need `expo-sqlite` web support and shims for the
+the openPantry UI in a browser would need `expo-sqlite` web support and shims for the
 native modules. Not started.
 
 ### Where are restock suggestions and multi-user households?
@@ -104,11 +104,11 @@ native modules. Not started.
 Both are behind flags in `constants/config.ts` and both are off for the solo v1
 release. The code paths exist but are not exposed.
 
-### What license is Glean under?
+### What license is openPantry under?
 
 Apache License 2.0. See [LICENSE](../LICENSE) and [NOTICE](../NOTICE). The F-Droid
 metadata declares `License: Apache-2.0`.
 
 ### Where do I report a bug?
 
-https://github.com/Ayan-Choudhury-dev/Glean/issues
+https://github.com/Ayan-Choudhury-dev/openPantry/issues

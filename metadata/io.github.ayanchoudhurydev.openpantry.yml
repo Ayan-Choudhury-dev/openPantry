@@ -3,13 +3,13 @@ Categories:
   - Food
 License: Apache-2.0
 AuthorName: Ayan Choudhury
-SourceCode: https://github.com/Ayan-Choudhury-dev/Glean
-IssueTracker: https://github.com/Ayan-Choudhury-dev/Glean/issues
+SourceCode: https://github.com/Ayan-Choudhury-dev/openPantry
+IssueTracker: https://github.com/Ayan-Choudhury-dev/openPantry/issues
 
-AutoName: Glean
+AutoName: openPantry
 Summary: Track your pantry and shopping list, entirely on your device.
 Description: |
-  Glean is a local-first pantry tracker. Keep track of what is in your
+  openPantry is a local-first pantry tracker. Keep track of what is in your
   kitchen, know what is running low, and build a shopping list — all stored
   on your device with no account and no server.
 
@@ -20,7 +20,7 @@ Description: |
   * Works fully offline
 
 RepoType: git
-Repo: https://github.com/Ayan-Choudhury-dev/Glean
+Repo: https://github.com/Ayan-Choudhury-dev/openPantry
 
 # Build recipe.
 #

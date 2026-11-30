@@ -1,6 +1,6 @@
-# Self-hosting the Glean backend
+# Self-hosting the openPantry backend
 
-Glean is local-first: the app works with no server. Run this backend only if you
+openPantry is local-first: the app works with no server. Run this backend only if you
 want a pantry shared across devices.
 
 The backend is **PocketBase**: one container, SQLite in a volume, an admin UI at
@@ -37,10 +37,10 @@ generated from a working server, so it always matches the app.
 
 ## Point the app at it
 
-In Glean: **Settings → Add member**
+In openPantry: **Settings → Add member**
 
 - URL: `http://<host>:8000`
-- Anon key: any non-empty string (e.g. `glean`)
+- Anon key: any non-empty string (e.g. `openpantry`)
 
 **Test connection → Save & connect.** The app pushes changes as you make them;
 **Restore from server** pulls a pantry back onto a new device.
@@ -55,12 +55,12 @@ That's the default and the safest. Use the host's LAN IP (not `localhost`), e.g.
 Put a TLS-terminating proxy in front. With [Caddy](https://caddyserver.com):
 
 ```
-glean.example.com {
+openpantry.example.com {
     reverse_proxy localhost:8000
 }
 ```
 
-Then set the app's URL to `https://glean.example.com`.
+Then set the app's URL to `https://openpantry.example.com`.
 
 ## Cloudflare Tunnel (no port forwarding)
 
@@ -69,7 +69,7 @@ cloudflared tunnel --url http://localhost:8000
 ```
 
 Use the `https://…trycloudflare.com` URL in the app. For a stable hostname,
-create a named tunnel and route `glean.example.com` to `http://localhost:8000`.
+create a named tunnel and route `openpantry.example.com` to `http://localhost:8000`.
 
 ## Tailscale (private, no public exposure)
 
@@ -78,14 +78,14 @@ IP: `http://100.x.y.z:8000`. Nothing is exposed to the internet.
 
 ## Data and backups
 
-Everything is `pb_data/` inside the `glean-pocketbase_pb_data` volume.
+Everything is `pb_data/` inside the `openpantry-pocketbase_pb_data` volume.
 
 ```bash
 # copy the volume somewhere that is not this machine
 docker run --rm \
-  -v glean-pocketbase_pb_data:/data \
+  -v openpantry-pocketbase_pb_data:/data \
   -v "$PWD":/backup \
-  alpine tar czf /backup/glean-pb-$(date +%F).tgz -C /data .
+  alpine tar czf /backup/openpantry-pb-$(date +%F).tgz -C /data .
 ```
 
 Restore by extracting back into the volume with the container stopped. The

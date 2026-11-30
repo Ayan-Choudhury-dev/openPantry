@@ -1,6 +1,6 @@
-# Shipping Glean
+# Shipping openPantry
 
-Glean currently reaches users one way: **an APK attached to a GitHub release**.
+openPantry currently reaches users one way: **an APK attached to a GitHub release**.
 The other channels are prepared but not live. This page says exactly what each
 one needs and what is still missing.
 
@@ -8,7 +8,7 @@ one needs and what is still missing.
 
 | Channel | Artifact | Version control | Status |
 |---|---|---|---|
-| GitHub releases (direct APK) | `glean-<version>-arm64-v8a.apk`, `glean-<version>-armeabi-v7a.apk` | `app.json` `version` + `versionCode` in `android/app/build.gradle` | **Live** — v1.0.0 through v1.0.13, built by GitHub Actions |
+| GitHub releases (direct APK) | `openpantry-<version>-arm64-v8a.apk`, `openpantry-<version>-armeabi-v7a.apk` | `app.json` `version` + `versionCode` in `android/app/build.gradle` | **Live** — v1.0.0 through v1.0.13, built by GitHub Actions |
 | Google Play | `.aab` from the `production` EAS profile | Play version code (Play Console) | **Not started** — no release keystore, no listing |
 | F-Droid | source build from a tagged commit | `versionName` / `versionCode` in the metadata file | **Recipe drafted** — `metadata/*.yml` has a `Builds:` entry for v1.0.13, untested on their buildserver |
 
@@ -21,10 +21,10 @@ How it works today:
    `android/app/build.gradle` are bumped together (currently `1.0.3` / `4`).
 2. A release build produces per-ABI splits (`android/app/build.gradle`,
    `splits.abi`: `armeabi-v7a`, `arm64-v8a`, `universalApk false`).
-3. The two APKs are renamed `glean-<version>-<abi>.apk` and attached to a GitHub
+3. The two APKs are renamed `openpantry-<version>-<abi>.apk` and attached to a GitHub
    release tagged `v<version>`.
 4. On launch the app fetches
-   `https://api.github.com/repos/Ayan-Choudhury-dev/Glean/releases/latest` and
+   `https://api.github.com/repos/Ayan-Choudhury-dev/openPantry/releases/latest` and
    compares `tag_name` to `app.json`'s version (`lib/updates.ts`). Newer → a
    dialog with a **Download** button that opens the release page.
 
@@ -44,8 +44,8 @@ Requirements, none of which are done yet:
 - **Release keystore.** Generate one and keep it out of the repo:
 
   ```bash
-  keytool -genkeypair -v -keystore glean-release.keystore \
-    -alias glean -keyalg RSA -keysize 2048 -validity 10000
+  keytool -genkeypair -v -keystore openpantry-release.keystore \
+    -alias openpantry -keyalg RSA -keysize 2048 -validity 10000
   ```
 
   Wire it in through `android/gradle.properties` (git-ignored) or EAS
@@ -67,7 +67,7 @@ Requirements, none of which are done yet:
 
   > **Short:** Track your pantry and shopping list, entirely on your device.
   >
-  > **Full:** Glean is a local-first pantry tracker. Keep track of what is in
+  > **Full:** openPantry is a local-first pantry tracker. Keep track of what is in
   > your kitchen, know what is running low, and build a shopping list — all
   > stored on your device with no account and no server.
 
@@ -82,7 +82,7 @@ in `android/app/build.gradle` does not block this channel. It does mean a user
 cannot move between the GitHub APK and the F-Droid build without uninstalling —
 different signing keys, same package name.
 
-The recipe is drafted in `metadata/io.github.ayanchoudhurydev.glean.yml` for
+The recipe is drafted in `metadata/io.github.ayanchoudhurydev.openpantry.yml` for
 v1.0.13 and has **not** been run on their buildserver:
 
 ```
@@ -121,7 +121,7 @@ signing profile, App Store Connect metadata, and a privacy manifest
 
 - [ ] Bump `app.json` `version`, `versionName`, and `versionCode` together
 - [ ] `npm run typecheck` and `npm test` pass
-- [ ] Build both ABI splits, rename to `glean-<version>-<abi>.apk`
+- [ ] Build both ABI splits, rename to `openpantry-<version>-<abi>.apk`
 - [ ] Smoke-test on a physical arm64 device and a 32-bit device if available
 - [ ] Tag `v<version>`, attach APKs, write release notes
 - [ ] Confirm the in-app update dialog appears for the previous version

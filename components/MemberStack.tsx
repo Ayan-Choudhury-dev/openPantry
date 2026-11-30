@@ -4,7 +4,7 @@ import { Text } from '@/components/ui/text';
 import { theme } from '@/constants/theme';
 import { useColors } from '@/lib/appearance';
 import { initialsFor } from '@/lib/initials';
-import type { Member } from '@/store/useGleanStore';
+import type { Member } from '@/store/useOpenPantryStore';
 
 /**
  * Overlapping member avatars. Used on the Household card and the join greeting

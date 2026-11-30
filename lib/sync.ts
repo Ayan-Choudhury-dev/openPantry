@@ -14,7 +14,7 @@ import type {
   ShoppingItem,
   ConsumptionLog,
   HouseOption,
-} from '../store/useGleanStore';
+} from '../store/useOpenPantryStore';
 
 // Push/pull between local SQLite and a self-hosted server.
 //

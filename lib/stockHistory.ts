@@ -1,4 +1,4 @@
-import type { ConsumptionLog } from '../store/useGleanStore';
+import type { ConsumptionLog } from '../store/useOpenPantryStore';
 
 /**
  * Stock over time, rebuilt from the consumption log.

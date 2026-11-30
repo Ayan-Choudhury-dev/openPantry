@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Cut a Glean Android release: bump version, verify, build per-ABI APKs, then
+# Cut a openPantry Android release: bump version, verify, build per-ABI APKs, then
 # (only with CONFIRM=1) commit, tag, push and publish on GitHub.
 #
 #   scripts/release.sh 1.0.10                       # build only, print next steps
@@ -109,7 +109,7 @@ for abi in "${ABIS[@]}"; do
     if [[ -f "$candidate" ]]; then src="$candidate"; break; fi
   done
   [[ -n "$src" ]] || die "no release APK found in $APK_DIR for $abi"
-  run cp "$src" "$DIST/glean-$VERSION-$abi.apk"
+  run cp "$src" "$DIST/openpantry-$VERSION-$abi.apk"
 done
 
 # A release that installs but dies on launch is worse than a failed build.
@@ -117,7 +117,7 @@ done
 step "Verifying native libraries"
 REQUIRED_LIBS=(libhermesvm.so libjsi.so libappmodules.so libworklets.so libreactnative.so)
 for abi in "${ABIS[@]}"; do
-  apk="$DIST/glean-$VERSION-$abi.apk"
+  apk="$DIST/openpantry-$VERSION-$abi.apk"
   listing="$(unzip -l "$apk")"
   for lib in "${REQUIRED_LIBS[@]}"; do
     grep -q "lib/$abi/$lib" <<<"$listing" \
@@ -132,19 +132,19 @@ if [[ "${CONFIRM:-}" != "1" ]]; then
   step "Build only (CONFIRM is not 1)"
   cat <<EOF
 APKs are ready in dist/release:
-  dist/release/glean-$VERSION-arm64-v8a.apk
-  dist/release/glean-$VERSION-armeabi-v7a.apk
+  dist/release/openpantry-$VERSION-arm64-v8a.apk
+  dist/release/openpantry-$VERSION-armeabi-v7a.apk
 
 app.json is modified in the working tree. To finish the release:
   git add app.json android/app/build.gradle
   git commit -m "chore: release v$VERSION"
-  git tag -a $TAG -m "Glean $TAG"
+  git tag -a $TAG -m "openPantry $TAG"
   git push origin main
   git push origin $TAG
   gh release create $TAG \\
-    dist/release/glean-$VERSION-arm64-v8a.apk \\
-    dist/release/glean-$VERSION-armeabi-v7a.apk \\
-    --title "Glean $VERSION" --generate-notes
+    dist/release/openpantry-$VERSION-arm64-v8a.apk \\
+    dist/release/openpantry-$VERSION-armeabi-v7a.apk \\
+    --title "openPantry $VERSION" --generate-notes
 
 Or re-run with CONFIRM=1 to do all of the above.
 EOF
@@ -155,7 +155,7 @@ step "Committing version bump"
 run git add app.json android/app/build.gradle
 run git commit -m "chore: release v$VERSION"
 step "Tagging $TAG"
-run git tag -a "$TAG" -m "Glean $TAG"
+run git tag -a "$TAG" -m "openPantry $TAG"
 step "Pushing"
 run git push origin main
 run git push origin "$TAG"

@@ -87,15 +87,23 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'io.github.ayanchoudhurydev.glean'
+    namespace 'io.github.ayanchoudhurydev.openpantry'
     defaultConfig {
-        applicationId 'io.github.ayanchoudhurydev.glean'
+        applicationId 'io.github.ayanchoudhurydev.openpantry'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 20
-        versionName "1.0.19"
+        versionName "1.1.0"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
+    }
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
     }
     splits {
         abi {
@@ -104,14 +112,6 @@ android {
             // Real phones only — drop the x86/x86_64 emulator ABIs.
             include 'armeabi-v7a', 'arm64-v8a'
             universalApk false
-        }
-    }
-    signingConfigs {
-        debug {
-            storeFile file('debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
         }
     }
     buildTypes {

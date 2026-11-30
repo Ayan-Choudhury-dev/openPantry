@@ -7,7 +7,7 @@ import type {
   ShoppingItem,
   ConsumptionLog,
   HouseOption,
-} from '../store/useGleanStore';
+} from '../store/useOpenPantryStore';
 
 /**
  * PocketBase backend (one container, SQLite, realtime).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ConsumptionLog } from '../store/useGleanStore';
+import type { ConsumptionLog } from '../store/useOpenPantryStore';
 import { buildStockSeries, usageLabel, weeklyUsage } from './stockHistory';
 
 const NOW = new Date('2026-06-01T12:00:00.000Z').getTime();

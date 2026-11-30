@@ -8,7 +8,7 @@ import { Tappable } from '../../components/ui/tappable';
 import { Text } from '../../components/ui/text';
 import { CollapsibleHeaderBar, LargeTitle, useCollapsibleHeader, useHeaderContentInset } from '../../components/CollapsibleHeader';
 import { ListSheet, type ListSheetHandle } from '../../components/ListSheet';
-import { useGleanStore, ShoppingItem } from '../../store/useGleanStore';
+import { useOpenPantryStore, ShoppingItem } from '../../store/useOpenPantryStore';
 import { getRestockSuggestions, type RestockSuggestion } from '../../lib/predictions';
 import { categoryImage } from '@/constants/categoryImages';
 import { theme } from '@/constants/theme';
@@ -294,7 +294,7 @@ export default function ShoppingScreen() {
     inventory, shoppingList, consumptionLogs, house,
     addToShoppingList, adjustShoppingQty, updatePantry, undoLastPantryUpdate,
     removeFromShoppingList, clearPurchased, loadHouseData,
-  } = useGleanStore();
+  } = useOpenPantryStore();
   const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useCollapsibleHeader();
   const headerInset = useHeaderContentInset();
@@ -345,7 +345,7 @@ export default function ShoppingScreen() {
   }, [snackbar]);
 
   const togglePurchased = useCallback((id: string) => {
-    const { shoppingList: list, markAsPurchased, unmarkPurchased } = useGleanStore.getState();
+    const { shoppingList: list, markAsPurchased, unmarkPurchased } = useOpenPantryStore.getState();
     const item = list.find(i => i.id === id);
     if (!item) return;
     toggleHaptic();

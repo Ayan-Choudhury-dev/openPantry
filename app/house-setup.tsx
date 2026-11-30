@@ -3,7 +3,7 @@ import { View, TextInput, KeyboardAvoidingView, Platform, ScrollView } from 'rea
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useGleanStore } from '../store/useGleanStore';
+import { useOpenPantryStore } from '../store/useOpenPantryStore';
 import { Tappable } from '../components/ui/tappable';
 import { Text } from '../components/ui/text';
 import { theme } from '@/constants/theme';
@@ -14,7 +14,7 @@ import { showDialog } from '@/lib/overlay';
 type Mode = 'pick' | 'create';
 
 export default function HouseSetupScreen() {
-  const { profile, createHouse, signOut } = useGleanStore();
+  const { profile, createHouse, signOut } = useOpenPantryStore();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<Mode>('pick');

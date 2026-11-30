@@ -4,7 +4,7 @@ import { Text } from './ui/text';
 import { theme } from '@/constants/theme';
 import { useColors } from '@/lib/appearance';
 import { useOnline } from '@/lib/netStatus';
-import { useGleanStore } from '@/store/useGleanStore';
+import { useOpenPantryStore } from '@/store/useOpenPantryStore';
 
 /**
  * One quiet line that says how much to trust the numbers on this screen.
@@ -26,9 +26,9 @@ function timeAgo(iso: string): string {
 export function SyncStatusChip() {
   const colors = useColors();
   const online = useOnline();
-  const lastSyncedAt = useGleanStore(s => s.lastSyncedAt);
-  const syncError = useGleanStore(s => s.syncError);
-  const hasServer = useGleanStore(s => s.serverConfigured);
+  const lastSyncedAt = useOpenPantryStore(s => s.lastSyncedAt);
+  const syncError = useOpenPantryStore(s => s.syncError);
+  const hasServer = useOpenPantryStore(s => s.serverConfigured);
 
   if (!hasServer) return null;
 

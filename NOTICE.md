@@ -1,6 +1,6 @@
 # Third-party notices
 
-Glean is licensed under Apache-2.0 (see [`LICENSE`](LICENSE)). It bundles the
+openPantry is licensed under Apache-2.0 (see [`LICENSE`](LICENSE)). It bundles the
 following open-source packages, each under its own license:
 
 - Expo and React Native — MIT

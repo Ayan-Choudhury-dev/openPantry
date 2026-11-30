@@ -1,4 +1,4 @@
-import type { ConsumptionLog, InventoryItem, ShoppingItem } from '../store/useGleanStore';
+import type { ConsumptionLog, InventoryItem, ShoppingItem } from '../store/useOpenPantryStore';
 
 const DAY_MS = 86_400_000;
 

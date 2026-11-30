@@ -28,7 +28,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import 'react-native-reanimated';
 
-import { useGleanStore, flushLocalSave } from '@/store/useGleanStore';
+import { useOpenPantryStore, flushLocalSave } from '@/store/useOpenPantryStore';
 import { Tappable } from '@/components/ui/tappable';
 import { Text } from '@/components/ui/text';
 import { OverlayHost } from '@/components/OverlayHost';
@@ -66,8 +66,8 @@ export default function RootLayout() {
     Fraunces_700Bold,
     ...FontAwesome.font,
   });
-  const { loadSession, clearSession, handleAuthRedirect, refreshMembership } = useGleanStore();
-  const sessionLoaded = useGleanStore(s => s.sessionLoaded);
+  const { loadSession, clearSession, handleAuthRedirect, refreshMembership } = useOpenPantryStore();
+  const sessionLoaded = useOpenPantryStore(s => s.sessionLoaded);
   const colors = useColors();
   const scheme = useColorScheme();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -98,7 +98,7 @@ export default function RootLayout() {
   useEffect(() => {
     getServerConfig().then(cfg => {
       if (!cfg) return;
-      useGleanStore.setState({ serverConfigured: true });
+      useOpenPantryStore.setState({ serverConfigured: true });
       if (cfg.backend === 'pocketbase') {
         initPocketBase(cfg.url);
         restorePocketBaseAuth(cfg.token ?? '');
@@ -117,14 +117,14 @@ export default function RootLayout() {
   // PocketBase pushes changes; PostgREST cannot, so it keeps the foreground
   // refresh below. Reloading the house is cheaper than patching rows here — the
   // store already turns a snapshot into state.
-  const houseId = useGleanStore(s => s.house?.id);
+  const houseId = useOpenPantryStore(s => s.house?.id);
   const devRealtime = useDevFlags(s => s.realtime);
   useEffect(() => {
     if (!houseId || !getPocketBase() || !devRealtime) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const onChange = () => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { void useGleanStore.getState().loadHouseData(houseId); }, 400);
+      timer = setTimeout(() => { void useOpenPantryStore.getState().loadHouseData(houseId); }, 400);
     };
     void pbSubscribe(houseId, onChange);
     return () => {
@@ -140,7 +140,7 @@ export default function RootLayout() {
     const refreshFromServer = async () => {
       const cfg = await getServerConfig();
       if (!cfg) return;
-      const s = useGleanStore.getState();
+      const s = useOpenPantryStore.getState();
       if (!s.house) return;
       await flushLocalSave();
       await s.syncNow();
@@ -165,7 +165,7 @@ export default function RootLayout() {
   // Safety: never let a slow/hung session request trap the app on the splash.
   useEffect(() => {
     const t = setTimeout(() => {
-      if (!useGleanStore.getState().sessionLoaded) useGleanStore.setState({ sessionLoaded: true });
+      if (!useOpenPantryStore.getState().sessionLoaded) useOpenPantryStore.setState({ sessionLoaded: true });
     }, 4000);
     return () => clearTimeout(t);
   }, []);
@@ -209,7 +209,7 @@ export default function RootLayout() {
 function SyncErrorBanner() {
   const insets = useSafeAreaInsets();
   const colors = useColors();
-  const { syncError, clearSyncError } = useGleanStore();
+  const { syncError, clearSyncError } = useOpenPantryStore();
   if (!syncError) return null;
   return (
     <View

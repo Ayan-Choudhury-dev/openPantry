@@ -142,7 +142,7 @@ function parseCSVRows(text: string): CSVRow[] {
 
 // ─── State interface ──────────────────────────────────────────────────────────
 
-interface GleanState {
+interface openPantryState {
   profile:         Profile | null;
   house:           House | null;
   inventory:       InventoryItem[];
@@ -226,7 +226,7 @@ interface GleanState {
 
 function reportSyncError(message: string) {
   try {
-    useGleanStore.setState({ syncError: message });
+    useOpenPantryStore.setState({ syncError: message });
   } catch {
     /* store not initialised yet */
   }
@@ -254,7 +254,7 @@ function stopRealtime() {}
 
 // ─── Store ────────────────────────────────────────────────────────────────────
 
-export const useGleanStore = create<GleanState>((set, get) => ({
+export const useOpenPantryStore = create<openPantryState>((set, get) => ({
   profile:         null,
   house:           null,
   inventory:       [],
@@ -741,7 +741,7 @@ let localSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Write the current house snapshot to SQLite now. */
 async function persistNow(): Promise<void> {
-  const s = useGleanStore.getState();
+  const s = useOpenPantryStore.getState();
   if (!s.house) return;
   const houseId = s.house.id;
   await localSaveHouse(houseId, {
@@ -777,7 +777,7 @@ export async function flushLocalSave(): Promise<void> {
   await persistNow();
 }
 
-useGleanStore.subscribe((state, prev) => {
+useOpenPantryStore.subscribe((state, prev) => {
   const changed =
     state.house !== prev.house ||
     state.inventory !== prev.inventory ||

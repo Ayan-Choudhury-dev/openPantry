@@ -10,7 +10,7 @@ import { create } from 'zustand';
 // The app is distributed as an APK from GitHub, so the latest release tag is the
 // source of truth.
 
-const REPO = 'Ayan-Choudhury-dev/Glean';
+const REPO = 'Ayan-Choudhury-dev/openPantry';
 const RELEASES = `https://api.github.com/repos/${REPO}/releases/latest`;
 
 export interface UpdateInfo {
@@ -83,11 +83,11 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
  *
  * Android shows its own "update this app?" prompt; the app is replaced in place
  * and local SQLite data is untouched. Requires REQUEST_INSTALL_PACKAGES, and the
- * user must allow installs from Glean the first time.
+ * user must allow installs from openPantry the first time.
  */
 /** Where a downloaded update lives. Documents, not cache: the OS may evict cache. */
 export function apkFile(version: string): File {
-  return new File(Paths.document, `glean-${version}.apk`);
+  return new File(Paths.document, `openpantry-${version}.apk`);
 }
 
 /** True when a previous download is still on disk and can be installed as-is. */
@@ -118,7 +118,7 @@ export async function downloadAndInstall(
   // foreground service: Android can still suspend a backgrounded app, and the
   // task dies with the JS runtime. It stops the common failure — the screen
   // sleeping mid-download — without pretending to be a background service.
-  const awakeTag = `glean-update-${info.version}`;
+  const awakeTag = `openpantry-update-${info.version}`;
   await activateKeepAwakeAsync(awakeTag).catch(() => {});
   try {
     await download.downloadAsync();
@@ -219,7 +219,7 @@ export const useUpdateFlow = create<UpdateFlow>((set, get) => ({
   preview: (mode) => {
     const fake: UpdateInfo = {
       version: '9.9.9',
-      url: 'https://github.com/Ayan-Choudhury-dev/Glean/releases/latest',
+      url: 'https://github.com/Ayan-Choudhury-dev/openPantry/releases/latest',
       apkUrl: null,
       apkSize: 48_000_000,
     };

@@ -6,7 +6,7 @@ import { Tappable } from './ui/tappable';
 import { Text } from './ui/text';
 import { theme } from '@/constants/theme';
 import { useColors } from '@/lib/appearance';
-import { type HouseOption, type HouseOptionType } from '@/store/useGleanStore';
+import { type HouseOption, type HouseOptionType } from '@/store/useOpenPantryStore';
 
 /**
  * Searchable option picker for categories/locations with inline "add new".

@@ -15,7 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useGleanStore, InventoryItem, DEFAULT_HOUSE_OPTIONS } from '../../store/useGleanStore';
+import { useOpenPantryStore, InventoryItem, DEFAULT_HOUSE_OPTIONS } from '../../store/useOpenPantryStore';
 import { theme } from '@/constants/theme';
 import { useC, useColors } from '@/lib/appearance';
 import { showMenu } from '@/lib/overlay';
@@ -258,7 +258,7 @@ function SearchPill({
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function InventoryScreen() {
-  const { inventory, house, adjustInventoryQty, loadHouseData, loading } = useGleanStore();
+  const { inventory, house, adjustInventoryQty, loadHouseData, loading } = useOpenPantryStore();
   const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useCollapsibleHeader();
   const headerInset = useHeaderContentInset();

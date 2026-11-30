@@ -1,4 +1,4 @@
-# Glean API
+# openPantry API
 
 The optional backend is PocketBase: one container, SQLite, an admin panel at
 `/_/`, and a small household page at `/`.

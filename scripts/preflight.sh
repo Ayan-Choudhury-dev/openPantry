@@ -23,8 +23,8 @@ npm test
 
 step "Bundle (catches imports Metro would fail on)"
 OUT="$(mktemp -d)"
-npx expo export --platform android --output-dir "$OUT" > /tmp/glean-preflight-export.log 2>&1 \
-  || { tail -30 /tmp/glean-preflight-export.log; fail "expo export failed"; }
+npx expo export --platform android --output-dir "$OUT" > /tmp/openpantry-preflight-export.log 2>&1 \
+  || { tail -30 /tmp/openpantry-preflight-export.log; fail "expo export failed"; }
 BUNDLE="$(find "$OUT" -name '*.hbc' -o -name '*.js' | head -1)"
 [[ -n "$BUNDLE" ]] || fail "no bundle produced"
 echo "ok: $(du -h "$BUNDLE" | cut -f1) bundle"

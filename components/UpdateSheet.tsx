@@ -32,7 +32,7 @@ export function UpdateSheet() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: theme.fonts.display, fontSize: theme.type.heading, color: colors.text }}>
-              {phase === 'error' ? 'Update failed' : phase === 'opening' ? 'Finish in Android' : `Glean ${info?.version ?? ''}`}
+              {phase === 'error' ? 'Update failed' : phase === 'opening' ? 'Finish in Android' : `openPantry ${info?.version ?? ''}`}
             </Text>
             <Text style={{ fontFamily: theme.fonts.regular, fontSize: theme.type.caption, color: colors.textMuted, marginTop: 2 }}>
               {phase === 'downloading'
@@ -47,7 +47,7 @@ export function UpdateSheet() {
         {/* Body changes with the phase; the sheet never reshuffles its buttons. */}
         {phase === 'available' && (
           <Text style={{ color: colors.textMuted, fontSize: theme.type.label, lineHeight: 21 }}>
-            Installing replaces the app and keeps your pantry. Android will ask once whether Glean may install apps.
+            Installing replaces the app and keeps your pantry. Android will ask once whether openPantry may install apps.
           </Text>
         )}
 

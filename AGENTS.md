@@ -39,5 +39,5 @@ After any change:
 ## Other rules
 
 - Never commit secrets (Supabase keys from `.env`).
-- The store is `store/useGleanStore.ts` (zustand + Supabase, debounced fire-and-forget writes).
+- The store is `store/useOpenPantryStore.ts` (zustand + Supabase, debounced fire-and-forget writes).
 - Never commit or revert anything without the user asking.

@@ -19,7 +19,7 @@ import {
   restorePocketBaseAuth,
 } from '@/lib/pocketbase';
 import { pushHouse, firstServerHouseId, createPairingCode, redeemPairingCode } from '@/lib/sync';
-import { useGleanStore } from '@/store/useGleanStore';
+import { useOpenPantryStore } from '@/store/useOpenPantryStore';
 
 /**
  * Sharing screen.
@@ -60,7 +60,7 @@ export default function ServerScreen() {
    */
   const [mode, setMode] = useState<'choose' | 'join' | 'connect' | 'setup'>('choose');
 
-  // A joining QR encodes glean://join?server=…&code=…, which the OS hands to the
+  // A joining QR encodes openpantry://join?server=…&code=…, which the OS hands to the
   // app. Land on the join path with both fields filled rather than making the
   // person retype what they just scanned.
   const params = useLocalSearchParams<{ server?: string; code?: string }>();
@@ -70,14 +70,14 @@ export default function ServerScreen() {
     if (params.code) setPairCode(String(params.code).toUpperCase().slice(0, 6));
     setMode('join');
   }, [params.server, params.code]);
-  const profile = useGleanStore(s => s.profile);
+  const profile = useOpenPantryStore(s => s.profile);
 
   const reveal = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     (async () => {
       const cfg = await getServerConfig();
-      const count = useGleanStore.getState().inventory.length;
+      const count = useOpenPantryStore.getState().inventory.length;
       setLocalCount(count);
       if (!cfg) return;
       setAddress(cfg.url);
@@ -146,7 +146,7 @@ export default function ServerScreen() {
         backend: 'pocketbase',
         token: pocketBaseToken(),
       });
-      useGleanStore.setState({ serverConfigured: true });
+      useOpenPantryStore.setState({ serverConfigured: true });
       const houseId = pairCode.trim()
         ? await redeemPairingCode(pairCode)
         : await firstServerHouseId();
@@ -155,8 +155,8 @@ export default function ServerScreen() {
         setError('That code has expired or was already used. Ask for a new one — codes last ten minutes.');
         return;
       }
-      if (houseId && useGleanStore.getState().house?.id !== houseId) {
-        await useGleanStore.getState().adoptServerHouse(houseId);
+      if (houseId && useOpenPantryStore.getState().house?.id !== houseId) {
+        await useOpenPantryStore.getState().adoptServerHouse(houseId);
       }
       setSavedAddress(base);
       setPairCode('');
@@ -173,7 +173,7 @@ export default function ServerScreen() {
       if (authProblem) {
         setAdvancedOpen(true);
         setError(
-          `This server rejected the key.\n\nPaste its token under Advanced — the same value as GLEAN_TOKEN on the server.`,
+          `This server rejected the key.\n\nPaste its token under Advanced — the same value as OPENPANTRY_TOKEN on the server.`,
         );
         return;
       }
@@ -195,7 +195,7 @@ export default function ServerScreen() {
         return;
       }
       await saveServerConfig(config);
-      const ok = await useGleanStore.getState().adoptServerHouse(joinedId);
+      const ok = await useOpenPantryStore.getState().adoptServerHouse(joinedId);
       if (!ok) {
         setPhase('idle');
         setError('The server answered, but that pantry could not be loaded. Try again.');
@@ -210,7 +210,7 @@ export default function ServerScreen() {
 
     const houseId = await firstServerHouseId();
     setRemote({ houseId });
-    setLocalCount(useGleanStore.getState().inventory.length);
+    setLocalCount(useOpenPantryStore.getState().inventory.length);
     setPhase('choose');
   };
 
@@ -218,17 +218,17 @@ export default function ServerScreen() {
   const finish = async (direction: 'upload' | 'adopt') => {
     const config = cfg();
     await saveServerConfig(config);
-    useGleanStore.setState({ serverConfigured: true });
+    useOpenPantryStore.setState({ serverConfigured: true });
     initSupabase(config);
 
     if (direction === 'adopt' && remote?.houseId) {
-      const ok = await useGleanStore.getState().adoptServerHouse(remote.houseId);
+      const ok = await useOpenPantryStore.getState().adoptServerHouse(remote.houseId);
       if (!ok) {
         showDialog({ title: 'Could not read that pantry', message: 'The server answered, but the pantry could not be loaded. Try again.', cancelLabel: null });
         return;
       }
     } else {
-      const house = useGleanStore.getState().house;
+      const house = useOpenPantryStore.getState().house;
       if (house) await pushHouse(house.id);
     }
 
@@ -257,7 +257,7 @@ export default function ServerScreen() {
       onConfirm: () => {
         clearSupabase();
         void clearServerConfig().then(() => {
-          useGleanStore.setState({ serverConfigured: false });
+          useOpenPantryStore.setState({ serverConfigured: false });
           setPhase('idle');
           setSavedAddress(null);
           setRemote(null);
@@ -268,7 +268,7 @@ export default function ServerScreen() {
   };
 
   const handleCreateCode = async () => {
-    const house = useGleanStore.getState().house;
+    const house = useOpenPantryStore.getState().house;
     if (!house) return;
     const code = await createPairingCode(house.id);
     if (!code) {
@@ -300,7 +300,7 @@ export default function ServerScreen() {
       <Text style={{ color: colors.textMuted, fontSize: theme.type.label, marginBottom: 6, lineHeight: 21 }}>
         {connected
           ? 'Their phone reads the same stock and the same shopping list. Add something here, it shows up there.'
-          : 'Glean keeps the pantry on this phone. To let someone else use it, both phones have to talk to one server you run — that is the only way two phones can share without an account.'}
+          : 'openPantry keeps the pantry on this phone. To let someone else use it, both phones have to talk to one server you run — that is the only way two phones can share without an account.'}
       </Text>
       <Text style={{ color: colors.textMuted, fontSize: theme.type.label, marginBottom: 22, lineHeight: 21 }}>
         You keep the server. No account here, nothing sent anywhere else.
@@ -333,7 +333,7 @@ export default function ServerScreen() {
                 onPress={() => {
                   if (!savedAddress) return;
                   void Share.share({
-                    message: `Join our pantry in Glean: open Settings → Add member, enter ${savedAddress}, then the code ${minted}.`,
+                    message: `Join our pantry in openPantry: open Settings → Add member, enter ${savedAddress}, then the code ${minted}.`,
                   }).catch(() => showToast('Could not open the share sheet'));
                 }}
                 accessibilityRole="button"
@@ -347,7 +347,7 @@ export default function ServerScreen() {
             <>
               <PrimaryButton label="Create a code" onPress={() => { void handleCreateCode(); }} />
               <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, lineHeight: 19, marginTop: 10, textAlign: 'center' }}>
-                They open Glean → Settings → Add member → enter this address and the code.
+                They open openPantry → Settings → Add member → enter this address and the code.
               </Text>
             </>
           )}

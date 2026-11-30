@@ -6,8 +6,8 @@ import { useColors } from '@/lib/appearance';
 /**
  * Entry point for a joining QR.
  *
- * The code on the server encodes `glean://join?server=…&code=…`; any camera app
- * hands that to the OS, which opens Glean here. All this does is carry the two
+ * The code on the server encodes `openpantry://join?server=…&code=…`; any camera app
+ * hands that to the OS, which opens openPantry here. All this does is carry the two
  * values to the connect screen, which already knows how to redeem them.
  */
 export default function JoinScreen() {

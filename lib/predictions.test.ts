@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ConsumptionLog } from '../store/useGleanStore';
+import type { ConsumptionLog } from '../store/useOpenPantryStore';
 import {
   estimateDaysUntilFinish,
   formatFinishLabel,

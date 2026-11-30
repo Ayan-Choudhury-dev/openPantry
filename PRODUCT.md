@@ -14,7 +14,7 @@ buying duplicates, and keep a shopping list the whole household can act on.
 
 ## Product Purpose
 
-Glean is a pantry and shopping-list tracker that lives on the user's device. It
+openPantry is a pantry and shopping-list tracker that lives on the user's device. It
 helps a household see what it has, notice what is running low, and build a
 shopping list — then restock the pantry in one tap. Success means a user stops
 guessing what is in the cupboard and stops running out of staples.
@@ -24,7 +24,7 @@ guessing what is in the cupboard and stops running out of staples.
 Local-first and account-free: the pantry works fully offline in a local SQLite
 database with no sign-up, and a self-hosted backend is optional for syncing
 across devices. Most pantry apps require an account on someone else's server;
-Glean requires neither.
+openPantry requires neither.
 
 ## Operating Context
 
@@ -44,7 +44,7 @@ Glean requires neither.
 
 ## Brand Commitments
 
-- Name: Glean.
+- Name: openPantry.
 - Tone: warm, calm, homey.
 - Existing visual identity to preserve: cream/paper palette, Fraunces display
   serif with Geist sans, hand-drawn grocery category illustrations.

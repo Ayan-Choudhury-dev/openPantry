@@ -1,4 +1,4 @@
-// Local SQLite schema for Glean. Mirrors the Supabase tables so the app can
+// Local SQLite schema for openPantry. Mirrors the Supabase tables so the app can
 // cold-start (and read) entirely on-device; Supabase stays the sync target.
 
 export const SCHEMA_VERSION = 1;

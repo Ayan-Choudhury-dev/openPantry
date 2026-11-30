@@ -1,4 +1,4 @@
-package io.github.ayanchoudhurydev.glean
+package io.github.ayanchoudhurydev.openpantry
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

@@ -1,14 +1,14 @@
 # Replication plan: adopting the openGym playbook
 
-Glean's repo should feel like openGym's: a self-hostable product with a
+openPantry's repo should feel like openGym's: a self-hostable product with a
 documented architecture, a reproducible release process, store metadata, and a
 mobile app that works on its own or against your own server.
 
 This is a plan, not a promise. It is phased so each step leaves the app working.
 
-## What openGym has, mapped to Glean
+## What openGym has, mapped to openPantry
 
-| openGym | Glean today | Target |
+| openGym | openPantry today | Target |
 |---|---|---|
 | `frontend/` React + Vite + Capacitor | `app/` Expo Router (RN) | Stay Expo (see below) |
 | `api/` Node `http` server | `backend/` Postgres + PostgREST (Docker) | Keep Supabase; document the API |
@@ -28,7 +28,7 @@ This is a plan, not a promise. It is phased so each step leaves the app working.
 
 **Decided: stay on Expo/RN.** A Capacitor + React (Vite) rewrite was tried and
 discarded — it traded native iOS quality and `expo-sqlite`/`expo-camera` for a
-webview wrapper, with no user-visible gain. Glean is a mobile-first product, so
+webview wrapper, with no user-visible gain. openPantry is a mobile-first product, so
 the native app is the product.
 
 What openGym's structure still buys us, without changing the stack:
@@ -47,7 +47,7 @@ What openGym's structure still buys us, without changing the stack:
 
 ### Phase 2 — Release process
 - `scripts/release.sh`: bump version, build per-ABI APKs, name them
-  `glean-<version>-<abi>.apk`, create the GitHub release.
+  `openpantry-<version>-<abi>.apk`, create the GitHub release.
 - `scripts/screenshots.mjs`: capture store screenshots.
 - `fastlane/metadata/android/en-US/` (title, short description, full description,
   changelog) + F-Droid `metadata/` already present.
@@ -67,6 +67,6 @@ What openGym's structure still buys us, without changing the stack:
 
 ## Licensing note
 
-openGym is **AGPL-3.0**; Glean is **Apache-2.0**. Replicate its *structure and
+openGym is **AGPL-3.0**; openPantry is **Apache-2.0**. Replicate its *structure and
 practices*, never copy its code or prose verbatim. Every file here is written
-for Glean.
+for openPantry.

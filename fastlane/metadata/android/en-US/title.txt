@@ -1,1 +1,1 @@
-Glean: Pantry Tracker
+openPantry: Pantry Tracker

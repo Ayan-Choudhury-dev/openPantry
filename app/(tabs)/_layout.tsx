@@ -4,7 +4,7 @@ import { Tabs, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-import { useGleanStore } from '@/store/useGleanStore';
+import { useOpenPantryStore } from '@/store/useOpenPantryStore';
 import { theme } from '@/constants/theme';
 import { useColors } from '@/lib/appearance';
 
@@ -34,7 +34,7 @@ function TabIcon({ base, focused, color }: { base: 'grid' | 'cart' | 'settings';
 }
 
 export default function TabLayout() {
-  const { profile } = useGleanStore();
+  const { profile } = useOpenPantryStore();
   const colors = useColors();
   // Gesture bar / home indicator height — the bar must clear it, otherwise the
   // labels sit underneath the system swipe area.

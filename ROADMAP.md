@@ -21,7 +21,7 @@ Deferred work, roughly in priority order. Nothing here is started.
   - Look for unused native code to trim.
 - **Release keystore** — the current APK is signed with the development keystore.
   Generate a proper release keystore before publishing to Play.
-- **F-Droid `Builds` entry** — `metadata/io.github.ayanchoudhurydev.glean.yml` has
+- **F-Droid `Builds` entry** — `metadata/io.github.ayanchoudhurydev.openpantry.yml` has
   the listing but no `Builds` yet; needs a tagged release and an Expo build recipe.
 
 ## Sync
@@ -50,7 +50,7 @@ Deferred work, roughly in priority order. Nothing here is started.
 ## Web
 
 - **Full web app** — the self-hosted backend serves a read-only dashboard. Serving
-  the real Glean UI in the browser needs an Expo web build, with `expo-sqlite`
+  the real openPantry UI in the browser needs an Expo web build, with `expo-sqlite`
   web support and shims for native-only modules.
 
 ## Shelved

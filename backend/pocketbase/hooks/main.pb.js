@@ -7,13 +7,13 @@
  * then shows the code (and a link) instead of a password. The person opens the
  * link, chooses their own password, and the code is burned.
  *
- *   POST /api/glean/claim   { code, password }
+ *   POST /api/openpantry/claim   { code, password }
  *
  * No auth on this route on purpose: the code is the credential, it expires in
  * 24 hours, and it stops existing the moment the account is claimed.
  */
 
-routerAdd("POST", "/api/glean/claim", (c) => {
+routerAdd("POST", "/api/openpantry/claim", (c) => {
   try {
     // This build exposes `c.bindBody`, not the `c.bind` the docs describe.
     const body = new DynamicModel({ code: "", password: "" });
@@ -55,7 +55,7 @@ routerAdd("POST", "/api/glean/claim", (c) => {
     return c.json(200, { email: user.get("email") });
   } catch (error) {
     // Without this the caller only ever sees "something went wrong".
-    console.error("glean claim failed:", error);
+    console.error("openpantry claim failed:", error);
     return c.json(500, { message: "Could not set that password. Try again." });
   }
 });

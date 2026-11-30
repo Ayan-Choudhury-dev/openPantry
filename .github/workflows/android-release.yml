@@ -79,7 +79,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: glean-${{ steps.version.outputs.version }}-apks
+          name: openpantry-${{ steps.version.outputs.version }}-apks
           path: dist/release/*.apk
           retention-days: 30
 

@@ -1,6 +1,6 @@
-# Building and running Glean on a phone
+# Building and running openPantry on a phone
 
-Glean is an Expo SDK 58 / React Native 0.88 app using Expo Router. This page
+openPantry is an Expo SDK 58 / React Native 0.88 app using Expo Router. This page
 covers local builds, preview APKs, installing on a device, updates, and common
 errors.
 
@@ -23,8 +23,8 @@ export). You need a **development build** (`npx expo run:android` /
 | Device | Android 7+ / iOS 15+ | USB or wireless debugging |
 
 ```bash
-git clone https://github.com/Ayan-Choudhury-dev/Glean.git
-cd Glean
+git clone https://github.com/Ayan-Choudhury-dev/openPantry.git
+cd openPantry
 npm install
 ```
 
@@ -37,7 +37,7 @@ npx expo run:android        # same as: make android
 This prebuilds into the committed `android/` directory, compiles the APK,
 installs it on the device, and starts Metro. The first build takes a few
 minutes; later builds reuse Gradle's cache. Package
-`io.github.ayanchoudhurydev.glean`, scheme `glean`.
+`io.github.ayanchoudhurydev.openpantry`, scheme `openpantry`.
 
 Once a dev build is installed, JS-only changes need Metro, not a rebuild:
 
@@ -84,8 +84,8 @@ Release builds are split by CPU architecture (`splits.abi` in
 ABI, published under these names:
 
 ```
-glean-1.0.3-arm64-v8a.apk     # 64-bit, most phones since ~2017
-glean-1.0.3-armeabi-v7a.apk   # 32-bit, widest compatibility
+openpantry-1.0.3-arm64-v8a.apk     # 64-bit, most phones since ~2017
+openpantry-1.0.3-armeabi-v7a.apk   # 32-bit, widest compatibility
 ```
 
 Bundling both architectures roughly doubles download size. Try `arm64-v8a`
@@ -116,7 +116,7 @@ thing here.
 
 ```bash
 adb devices                                  # confirm the device is listed
-adb install -r glean-1.0.3-arm64-v8a.apk     # -r replaces an existing install
+adb install -r openpantry-1.0.3-arm64-v8a.apk     # -r replaces an existing install
 ```
 
 **Wireless debugging** (Android 11+, no cable): enable *Developer options →
@@ -125,7 +125,7 @@ Wireless debugging → Pair device with pairing code*, then:
 ```bash
 adb pair <ip>:<pair-port>     # enter the code when prompted
 adb connect <ip>:<debug-port>
-adb install -r glean-1.0.3-arm64-v8a.apk
+adb install -r openpantry-1.0.3-arm64-v8a.apk
 ```
 
 Sideloading from a file manager also works; Android asks for permission the
@@ -158,8 +158,8 @@ different key than the APK you are installing (common when switching between an
 EAS build, a local debug build, and a release APK).
 
 ```bash
-adb uninstall io.github.ayanchoudhurydev.glean
-adb install -r glean-1.0.3-arm64-v8a.apk
+adb uninstall io.github.ayanchoudhurydev.openpantry
+adb install -r openpantry-1.0.3-arm64-v8a.apk
 ```
 
 Uninstalling wipes the local database — export a CSV from Settings first.

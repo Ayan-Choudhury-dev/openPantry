@@ -1,6 +1,6 @@
-# Glean architecture
+# openPantry architecture
 
-Glean is an Expo app for tracking pantry stock. It works with no account and no
+openPantry is an Expo app for tracking pantry stock. It works with no account and no
 network: every read and write hits a local SQLite file. Syncing to a self-hosted
 server is optional and off by default.
 
@@ -8,8 +8,8 @@ server is optional and off by default.
 
 - Expo SDK 58, React Native 0.88, React 19, TypeScript.
 - Expo Router with typed routes: one root `Stack`, one `Tabs` group.
-- Zustand for app state (`store/useGleanStore.ts`).
-- `expo-sqlite`, database `glean.db`, WAL mode.
+- Zustand for app state (`store/useOpenPantryStore.ts`).
+- `expo-sqlite`, database `openpantry.db`, WAL mode.
 - NativeWind 4 + Tailwind 3 for some `className` usage; most styling is inline
   style objects built from tokens in `constants/theme.ts`.
 - `lucide-react-native` and `@expo/vector-icons` (Ionicons, FontAwesome) for icons.
@@ -54,11 +54,11 @@ theme from `useColors()`, the sync error banner, and the overlay host.
                 │ selectors / actions
  ┌──────────────▼───────────────┐
  │  Zustand store               │  in-memory truth for the session
- │  store/useGleanStore.ts      │  debounced write-through subscription
+ │  store/useOpenPantryStore.ts      │  debounced write-through subscription
  └──────┬───────────────────┬───┘
         │ localSaveHouse    │ pushHouse (only if a server is configured)
  ┌──────▼──────────┐  ┌─────▼──────────────────┐
- │ glean.db SQLite │  │ PocketBase over HTTP(S) │
+ │ openpantry.db SQLite │  │ PocketBase over HTTP(S) │
  │ WAL, 7 tables   │  │ self-hosted, anon key  │
  └─────────────────┘  └────────────────────────┘
 ```
@@ -102,7 +102,7 @@ offline keeps its identity once it reaches the server.
 ## Write path
 
 Store actions mutate memory only. A subscription at the bottom of
-`store/useGleanStore.ts` watches `house`, `inventory`, `shoppingList`,
+`store/useOpenPantryStore.ts` watches `house`, `inventory`, `shoppingList`,
 `consumptionLogs`, and `houseOptions`; when any reference changes it schedules a
 300 ms debounce, then calls `localSaveHouse(houseId, snapshot)` and, if a server
 is configured, `pushHouse(houseId)`.
@@ -181,7 +181,7 @@ compose file is in git history at `v1.0.13`.
 | iOS | `npm run ios` | `expo run:ios`, tablets supported |
 | Web | `npm run web` | Metro bundler, static output, `app/+html.tsx` shell |
 
-Bundle id is `io.github.ayanchoudhurydev.glean` on both native platforms. Android
+Bundle id is `io.github.ayanchoudhurydev.openpantry` on both native platforms. Android
 also ships as a sideloaded APK from GitHub releases, which is why `lib/updates.ts`
 checks for a newer version at startup. Native modules (`expo-sqlite`,
 `expo-camera`, `expo-haptics`, `expo-image-picker`) need a dev-client rebuild.
