@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@/constants/theme';
 import { useColors } from '@/lib/appearance';
+import { tapHaptic, toggleHaptic } from '@/lib/haptics';
 
 /**
  * Bottom sheet with drag-to-dismiss.
@@ -125,8 +126,10 @@ export function NativeSheet({
       },
       onPanResponderRelease: (_e, g) => {
         if (g.dy > CLOSE_DRAG_PX || g.vy > CLOSE_VELOCITY) {
+          toggleHaptic();
           onCloseRef.current();
         } else {
+          tapHaptic();
           Animated.spring(dragY, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start();
         }
       },
@@ -146,8 +149,10 @@ export function NativeSheet({
       },
       onPanResponderRelease: (_e, g) => {
         if (g.dy > CLOSE_DRAG_PX || g.vy > CLOSE_VELOCITY) {
+          toggleHaptic();
           onCloseRef.current();
         } else {
+          tapHaptic();
           Animated.spring(dragY, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start();
         }
       },

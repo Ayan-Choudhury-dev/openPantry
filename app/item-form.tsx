@@ -31,6 +31,7 @@ import { showDialog } from '@/lib/overlay';
 import { categorize, predictLocation } from '@/lib/categorize';
 import { StockSparkline } from '@/components/StockSparkline';
 import { useOnline } from '@/lib/netStatus';
+import { tapHaptic } from '@/lib/haptics';
 import { buildStockSeries, usageLabel } from '@/lib/stockHistory';
 
 export default function ItemFormScreen() {
@@ -651,7 +652,7 @@ export default function ItemFormScreen() {
             {[0, 1, 2, 3, 5, 10].map(n => (
               <Tappable
                 key={n}
-                onPress={() => setCountDraft(n)}
+                onPress={() => { tapHaptic(); setCountDraft(n); }}
                 accessibilityRole="button"
                 accessibilityLabel={`Count ${n}`}
                 style={{

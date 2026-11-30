@@ -92,6 +92,7 @@ const ShoppingRow = React.memo(function ShoppingRow({
       {purchased && onAddAgain && (
         <Tappable
           onPress={() => onAddAgain(item)}
+          haptic
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel={`Add ${item.name} to the list again`}
@@ -152,6 +153,7 @@ const SuggestionRow = React.memo(function SuggestionRow({
       </View>
       <Tappable
         onPress={() => onAdd(suggestion)}
+        haptic
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel={`Add ${suggestion.name} to list`}

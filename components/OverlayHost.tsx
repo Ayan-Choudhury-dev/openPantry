@@ -166,6 +166,7 @@ function DialogLayer({
               )}
               <Tappable
                 haptic
+                hapticStyle={shown.destructive ? 'confirm' : 'tap'}
                 onPress={() => { onClose(); shown.onConfirm?.(); }}
                 accessibilityRole="button"
                 accessibilityLabel={shown.confirmLabel ?? 'OK'}
