@@ -1,0 +1,14 @@
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'openpantry.scanner'
+version = '1.0.0'
+
+android {
+  namespace "openpantry.scanner"
+}
+
+dependencies {
+  // Apache-2.0 barcode decoding (ZXing core + camera preview), no Google Play Services.
+  implementation "com.journeyapps:zxing-android-embedded:4.3.0"
+}

@@ -10,7 +10,8 @@ Deferred work, roughly in priority order. Nothing here is started.
   `DATA_IMPORTS`, plus `DESIGN.md`.
 - **Store copy** — `fastlane/metadata/android/en-US/` listing text and changelog.
 - **Cleanup** — dropped the unused `expo-clipboard` dependency and the legacy
-  auth-based `supabase/` schema (superseded by `backend/init/01-schema.sql`).
+  auth-based `supabase/` schema (superseded by the PocketBase schema in
+  `backend/pocketbase/pb_migrations/`).
 
 ## Release packaging
 
@@ -21,15 +22,18 @@ Deferred work, roughly in priority order. Nothing here is started.
   - Look for unused native code to trim.
 - **Release keystore** — the current APK is signed with the development keystore.
   Generate a proper release keystore before publishing to Play.
-- **F-Droid `Builds` entry** — `metadata/io.github.ayanchoudhurydev.openpantry.yml` has
-  the listing but no `Builds` yet; needs a tagged release and an Expo build recipe.
+- **F-Droid `Builds` entry** — `metadata/io.github.ayanchoudhurydev.openpantry.yml`
+  now has a v1.1.5 / code 25 build recipe (`fdroid` flavor, unsigned universal
+  APK), plus FOSS ZXing scanning and no Firebase/GMS/MLKit dependencies. Next:
+  submit the MR to fdroiddata and confirm the build on their buildserver.
 
 ## Sync
 
-- **Realtime pull** — a second device refreshes when the app returns to the
-  foreground (push, then pull). A realtime subscription or a timer would make it
-  live while both phones are open; that needs a change feed, since PostgREST has
-  none.
+- **Realtime pull** — PocketBase realtime is wired: `pbSubscribe` in
+  `lib/pocketbase.ts` (called from `app/_layout.tsx`) reloads the house when the
+  household's rows change, and a second device also refreshes on foreground
+  return. The legacy PostgREST fallback still has no change feed. Left: confirm
+  realtime on a device.
 - **Conflict resolution** — push-on-change is last-write-wins per row. Two phones
   editing the same item offline will clobber; a row-level `updated_at` comparison
   would fix it.
@@ -42,8 +46,9 @@ Deferred work, roughly in priority order. Nothing here is started.
 - **Backups** — copy the `pb_data` volume; see SELF_HOSTING.md.
 - **PocketBase** — shipped as the recommended backend. Phases 1–2 verified
   against a live instance, the app speaks both protocols from 1.0.10, and the
-  README/SELF_HOSTING now lead with it. Left: confirm realtime on a device, then
-  delete `backend/` (Postgres + PostgREST + nginx) and the token gate with it.
+  README/SELF_HOSTING now lead with it. Left: confirm realtime on a device. The
+  Postgres + PostgREST + nginx bundle and its token gate are already gone
+  (removed at v1.0.14).
 - **Postgres bundle** — removed from the repo at v1.0.14. Its compose file is
   still in git history at `v1.0.13` for anyone running it.
 
@@ -55,5 +60,7 @@ Deferred work, roughly in priority order. Nothing here is started.
 
 ## Shelved
 
-- **Google OAuth** — `lib/googleAuth.ts` and the onboarding button are kept but
-  unused. Re-enable by setting `EXPO_PUBLIC_GOOGLE_*` and re-importing.
+- **Google OAuth** — removed (`lib/googleAuth.ts`, `expo-auth-session`) because
+  `expo-application` pulled the non-free Install Referrer dependency and Google
+  Play Services violates F-Droid policy. Re-adding it would need a FLOSS OAuth
+  path and a F-Droid-safe flavor.

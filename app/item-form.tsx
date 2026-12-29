@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
+import { upgradeImageResolution } from '@/lib/productImage';
 import {
   Animated,
   Easing,
@@ -52,7 +53,7 @@ export default function ItemFormScreen() {
   const [qty, setQty] = useState(String(existing?.qty ?? ''));
   const [category, setCategory] = useState(existing?.category ?? '');
   const [location, setLocation] = useState(existing?.location ?? '');
-  const [imageUri, setImageUri] = useState<string | null>(existing?.image_url ?? null);
+  const [imageUri, setImageUri] = useState<string | null>(upgradeImageResolution(existing?.image_url) ?? null);
   const [imageDirty, setImageDirty] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
 

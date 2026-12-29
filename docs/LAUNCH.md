@@ -14,7 +14,7 @@ CI           tag → GitHub Actions builds both ABIs, verifies native libs, publ
 gate         scripts/preflight.sh runs before any tag
 docs         architecture, API, mobile, stores, self-hosting, FAQ, design, launch
 store copy   fastlane/metadata/android/en-US (title, short + full description)
-F-Droid      metadata with a Builds entry for v1.0.18
+F-Droid      metadata Builds entry for v1.1.5 (code 25), FOSS scanner, no GMS/Firebase
 license      Apache-2.0, NOTICE
 ```
 
@@ -35,20 +35,25 @@ license      Apache-2.0, NOTICE
 
 ## F-Droid
 
-The recipe in `metadata/io.github.ayanchoudhurydev.openpantry.yml` has never run on
-their buildserver. Expect two or three rounds, in this order of likelihood:
+The recipe in `metadata/io.github.ayanchoudhurydev.openpantry.yml` targets
+v1.1.5 (versionCode 25) and builds the `fdroid` flavor (unsigned universal APK,
+no self-updater, no `REQUEST_INSTALL_PACKAGES`). The app has no Google Play
+Services, ML Kit, Firebase, or Install Referrer dependencies; barcode scanning
+uses the local ZXing module.
+
+It has passed a local `assembleFdroidRelease` build but not yet run on F-Droid's
+buildserver. Expect two or three rounds, in this order of likelihood:
 
 ```
-1  NDK version          Expo SDK 58 expects a specific r-version; `ndk:` is the knob
-2  npm ci offline       the buildserver has no network; every dependency must
-                        install from the local cache
-3  Gradle plugins       same constraint, AGP 8.x and the Expo modules
-4  scanner entries      prebuilt .aar files under android/ may need scanignore
+1  System Gradle        F-Droid invokes its system gradle from android/app
+2  JDK toolchain        RN plugin pins jvmToolchain(17); buildserver JDK is the knob
+3  scanner entries      adjust scanignore/scandelete for anything new
 ```
 
 Submit by opening an MR on `fdroiddata` that adds the `metadata/` file, then
-answer the build log. `AutoUpdateMode: Version` + `UpdateCheckMode: Tags` means
-later releases follow tags automatically.
+answer the build log. `AutoUpdateMode: Version` + `UpdateCheckMode: Tags` +
+`UpdateCheckData` means later releases follow tags automatically; add the new
+`fastlane/.../changelogs/<versionCode>.txt` with each tag.
 
 ## Not shipping in this release
 

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, ScrollView, Share, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Linking, ScrollView, Share, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
@@ -8,8 +8,7 @@ import { theme } from '@/constants/theme';
 import { Text } from '@/components/ui/text';
 import { Tappable } from '@/components/ui/tappable';
 import { showDialog, showToast } from '@/lib/overlay';
-import { getServerConfig, saveServerConfig, clearServerConfig, normalizeAddress, DEFAULT_SERVER_KEY } from '@/lib/serverConfig';
-import { initSupabase, clearSupabase, testConnection } from '@/lib/supabase';
+import { getServerConfig, saveServerConfig, clearServerConfig, normalizeAddress, hasLegacyServerConfig } from '@/lib/serverConfig';
 import {
   probePocketBase,
   initPocketBase,
@@ -17,35 +16,39 @@ import {
   loginPocketBase,
   pocketBaseToken,
   restorePocketBaseAuth,
+  pbServerInventoryCount,
 } from '@/lib/pocketbase';
-import { pushHouse, firstServerHouseId, createPairingCode, redeemPairingCode } from '@/lib/sync';
-import { useOpenPantryStore } from '@/store/useOpenPantryStore';
+import { pushHouse, replaceServerHouse, firstServerHouseId, createPairingCode, redeemPairingCode } from '@/lib/sync';
+import { chooseConnectAction, joinShareMessage } from '@/lib/connectFlow';
+import { flushLocalSave, useOpenPantryStore } from '@/store/useOpenPantryStore';
 
 /**
  * Sharing screen.
  *
  * The only thing a person can actually know is their server's address, so that
  * is the only field. Everything after it is a decision the screen makes for
- * them: probe, say what it found, then ask which pantry wins — instead of
- * leaving "restore" as a button that silently replaces local data.
+ * them: probe, sign in, then adopt the server pantry or upload this phone's.
  */
 
-type Phase = 'idle' | 'checking' | 'choose' | 'connected';
-
-const DEFAULT_KEY = DEFAULT_SERVER_KEY;
+type Phase = 'idle' | 'checking' | 'connected';
+type PendingChoice = {
+  base: string;
+  serverHouseId: string;
+  serverCount: number;
+  localHouseId: string;
+  localCount: number;
+};
+type ResolvedAction = 'adopt' | 'upload' | 'connect';
 
 export default function ServerScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
 
   const [address, setAddress] = useState('');
-  const [key, setKey] = useState(DEFAULT_KEY);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [legacyConfig, setLegacyConfig] = useState(false);
+  const [pendingChoice, setPendingChoice] = useState<PendingChoice | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
-  /** What the probe found on the server, and how much this phone holds. */
-  const [remote, setRemote] = useState<{ houseId: string | null } | null>(null);
-  const [localCount, setLocalCount] = useState(0);
   const [savedAddress, setSavedAddress] = useState<string | null>(null);
   /** Optional joining code, typed on the phone that is joining. */
   const [pairCode, setPairCode] = useState('');
@@ -71,48 +74,89 @@ export default function ServerScreen() {
     setMode('join');
   }, [params.server, params.code]);
   const profile = useOpenPantryStore(s => s.profile);
-
-  const reveal = useRef(new Animated.Value(0)).current;
+  const itemCount = useOpenPantryStore(s => s.inventory.length);
+  const houseName = useOpenPantryStore(s => s.house?.name ?? '');
 
   useEffect(() => {
     (async () => {
       const cfg = await getServerConfig();
-      const count = useOpenPantryStore.getState().inventory.length;
-      setLocalCount(count);
+      const legacy = await hasLegacyServerConfig();
+      setLegacyConfig(legacy);
       if (!cfg) return;
       setAddress(cfg.url);
-      setKey(cfg.anonKey);
       setSavedAddress(cfg.url);
-      if (cfg.backend === 'pocketbase') {
-        initPocketBase(cfg.url);
-        restorePocketBaseAuth(cfg.token ?? '');
-      } else {
-        initSupabase(cfg);
-      }
+      initPocketBase(cfg.url);
+      restorePocketBaseAuth(cfg.token);
       setPhase('connected');
     })();
   }, []);
 
-  // Anything that appears after an action slides in, so the screen never jumps.
-  useEffect(() => {
-    if (phase === 'idle') return;
-    reveal.setValue(0);
-    Animated.timing(reveal, {
-      toValue: 1,
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [phase, reveal]);
+  /** Finish connecting after the pantry-winner decision is known. */
+  const applyConnection = async (
+    base: string,
+    wantedHouse: string | null,
+    action: ResolvedAction,
+    replace: boolean,
+  ): Promise<void> => {
+    setPhase('checking');
+    setError(null);
+    try {
+      const localHouse = useOpenPantryStore.getState().house;
+      if (action === 'upload' && localHouse) {
+        await flushLocalSave();
+        if (wantedHouse) {
+          if (replace) await replaceServerHouse(localHouse.id, wantedHouse);
+          else await pushHouse(localHouse.id, wantedHouse);
+        } else {
+          await pushHouse(localHouse.id);
+        }
+      }
 
-  const cfg = (url = address) => ({ url: normalizeAddress(url), anonKey: key.trim() || DEFAULT_KEY });
+      if (wantedHouse && action !== 'connect') {
+        const current = useOpenPantryStore.getState().house;
+        if (current?.id !== wantedHouse) {
+          const ok = await useOpenPantryStore.getState().adoptServerHouse(wantedHouse);
+          if (!ok) {
+            setPhase('idle');
+            setError('The server answered, but that pantry could not be loaded. Try again.');
+            return;
+          }
+        }
+      }
 
-  /** Probe the address, then decide whether to ask the user anything at all. */
+      await saveServerConfig({ url: base, token: pocketBaseToken() });
+      useOpenPantryStore.setState({ serverConfigured: true, syncError: null });
+      setSavedAddress(base);
+      setLegacyConfig(false);
+      setPairCode('');
+      setPendingChoice(null);
+      setPhase('connected');
+      showToast(
+        action === 'adopt'
+          ? 'Using the pantry on your server'
+          : action === 'upload'
+            ? replace ? 'Phone pantry replaced the server pantry' : 'Pantry uploaded'
+            : 'Connected to your server',
+      );
+    } catch (e) {
+      setPhase('idle');
+      setError(e instanceof Error ? e.message : 'Could not finish connecting to the server.');
+    }
+  };
+
+  const resolveChoice = async (action: 'adopt' | 'upload') => {
+    const choice = pendingChoice;
+    if (!choice) return;
+    setPendingChoice(null);
+    await applyConnection(choice.base, choice.serverHouseId, action, action === 'upload');
+  };
+
+  /** Probe the address, sign in to PocketBase, then adopt/upload the house. */
   const handleConnect = async () => {
     setError(null);
     const base = normalizeAddress(address);
     if (!base) {
-      setError('Enter your server’s address, for example http://192.168.1.20:8000');
+      setError('Enter your server’s address, for example http://192.168.1.20:8090');
       return;
     }
     if (mode === 'join' && pairCode.trim().length !== 6) {
@@ -122,130 +166,78 @@ export default function ServerScreen() {
 
     setPhase('checking');
 
-    // Which server is this? PocketBase answers /api/health; the bundled
-    // Postgres + PostgREST does not.
     const isPocketBase = await probePocketBase(base);
-    if (isPocketBase) {
-      if (!pbLogin) {
-        setPbLogin({ email: '', password: '' });
-        setPhase('idle');
-        setError(null);
-        showToast('PocketBase server — sign in below');
-        return;
-      }
-      initPocketBase(base);
-      const loginError = await loginPocketBase(pbLogin.email.trim(), pbLogin.password);
-      if (loginError) {
-        setPhase('idle');
-        setError(`Sign-in failed.\n\n${loginError}`);
-        return;
-      }
-      await saveServerConfig({
-        url: base,
-        anonKey: '',
-        backend: 'pocketbase',
-        token: pocketBaseToken(),
-      });
-      useOpenPantryStore.setState({ serverConfigured: true });
-      const houseId = pairCode.trim()
-        ? await redeemPairingCode(pairCode)
-        : await firstServerHouseId();
-      if (pairCode.trim() && !houseId) {
-        setPhase('idle');
-        setError('That code has expired or was already used. Ask for a new one — codes last ten minutes.');
-        return;
-      }
-      if (houseId && useOpenPantryStore.getState().house?.id !== houseId) {
-        await useOpenPantryStore.getState().adoptServerHouse(houseId);
-      }
-      setSavedAddress(base);
-      setPairCode('');
-      setPhase('connected');
-      showToast('Connected to your server');
-      return;
-    }
-
-    const config = cfg();
-    const failure = await testConnection(config);
-    if (failure) {
+    if (!isPocketBase) {
       setPhase('idle');
-      const authProblem = /401|403|invalid api key|jwt/i.test(failure);
-      if (authProblem) {
-        setAdvancedOpen(true);
-        setError(
-          `This server rejected the key.\n\nPaste its token under Advanced — the same value as OPENPANTRY_TOKEN on the server.`,
-        );
-        return;
-      }
       setError(
-        `Couldn’t reach ${config.url}.\n\n` +
-        'Check the address, and that the server is running. On another network you may need a tunnel or a VPN.',
+        `That address did not answer like a PocketBase server.\n\n` +
+        'Check the address and that the server is running. On another network you may need a tunnel or a VPN.',
       );
       return;
     }
 
-    initSupabase(config);
+    if (!pbLogin) {
+      setPbLogin({ email: '', password: '' });
+      setPhase('idle');
+      setError(null);
+      showToast('PocketBase server — sign in below');
+      return;
+    }
 
-    // Joining by code: the code names the pantry, so there is nothing to choose.
-    if (pairCode.trim()) {
-      const joinedId = await redeemPairingCode(pairCode);
-      if (!joinedId) {
+    initPocketBase(base);
+    const loginError = await loginPocketBase(pbLogin.email.trim(), pbLogin.password);
+    if (loginError) {
+      setPhase('idle');
+      setError(`Sign-in failed.\n\n${loginError}`);
+      return;
+    }
+
+    try {
+      const wantedHouse = pairCode.trim()
+        ? await redeemPairingCode(pairCode)
+        : await firstServerHouseId();
+      if (pairCode.trim() && !wantedHouse) {
         setPhase('idle');
         setError('That code has expired or was already used. Ask for a new one — codes last ten minutes.');
         return;
       }
-      await saveServerConfig(config);
-      const ok = await useOpenPantryStore.getState().adoptServerHouse(joinedId);
-      if (!ok) {
+
+      const localHouse = useOpenPantryStore.getState().house;
+      const localCount = useOpenPantryStore.getState().inventory.length;
+      let serverCount = 0;
+      if (wantedHouse) {
+        const count = await pbServerInventoryCount(wantedHouse);
+        if (count === null) {
+          setPhase('idle');
+          setError('Could not read the pantry on that server. Check the address and try again.');
+          return;
+        }
+        serverCount = count;
+      }
+
+      const action = chooseConnectAction({
+        serverHouseId: wantedHouse,
+        localHouseId: localHouse?.id ?? null,
+        localCount,
+        serverCount,
+      });
+      if (action === 'choose') {
+        setPendingChoice({
+          base,
+          serverHouseId: wantedHouse as string,
+          serverCount,
+          localHouseId: localHouse?.id ?? '',
+          localCount,
+        });
         setPhase('idle');
-        setError('The server answered, but that pantry could not be loaded. Try again.');
         return;
       }
-      setSavedAddress(config.url);
-      setPairCode('');
-      setPhase('connected');
-      showToast('Joined the household pantry');
-      return;
+
+      await applyConnection(base, wantedHouse, action, false);
+    } catch (e) {
+      setPhase('idle');
+      setError(e instanceof Error ? e.message : 'Could not finish connecting to the server.');
     }
-
-    const houseId = await firstServerHouseId();
-    setRemote({ houseId });
-    setLocalCount(useOpenPantryStore.getState().inventory.length);
-    setPhase('choose');
-  };
-
-  /** Finish connecting in the chosen direction. */
-  const finish = async (direction: 'upload' | 'adopt') => {
-    const config = cfg();
-    await saveServerConfig(config);
-    useOpenPantryStore.setState({ serverConfigured: true });
-    initSupabase(config);
-
-    if (direction === 'adopt' && remote?.houseId) {
-      const ok = await useOpenPantryStore.getState().adoptServerHouse(remote.houseId);
-      if (!ok) {
-        showDialog({ title: 'Could not read that pantry', message: 'The server answered, but the pantry could not be loaded. Try again.', cancelLabel: null });
-        return;
-      }
-    } else {
-      const house = useOpenPantryStore.getState().house;
-      if (house) await pushHouse(house.id);
-    }
-
-    setSavedAddress(config.url);
-    setPhase('connected');
-    showToast(direction === 'adopt' ? 'Using the pantry on your server' : 'Pantry uploaded');
-  };
-
-  const handleUploadOverRemote = () => {
-    showDialog({
-      title: 'Replace the pantry on your server?',
-      message: 'The pantry on the server will be overwritten with what is on this phone.',
-      confirmLabel: 'Replace',
-      cancelLabel: 'Cancel',
-      destructive: true,
-      onConfirm: () => { void finish('upload'); },
-    });
   };
 
   const handleDisconnect = () => {
@@ -255,12 +247,11 @@ export default function ServerScreen() {
       confirmLabel: 'Stop sharing',
       cancelLabel: 'Cancel',
       onConfirm: () => {
-        clearSupabase();
+        clearPocketBase();
         void clearServerConfig().then(() => {
           useOpenPantryStore.setState({ serverConfigured: false });
           setPhase('idle');
           setSavedAddress(null);
-          setRemote(null);
           showToast('This phone is on its own again');
         });
       },
@@ -290,7 +281,7 @@ export default function ServerScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: connected ? colors.accent : colors.borderStrong }} />
         <Text style={{ color: colors.textMuted, fontSize: theme.type.label, fontFamily: theme.fonts.medium }}>
-          {connected ? 'Shared · anyone with the address' : 'This phone only'}
+          {connected ? 'Shared · household server' : 'This phone only'}
         </Text>
       </View>
 
@@ -300,19 +291,53 @@ export default function ServerScreen() {
       <Text style={{ color: colors.textMuted, fontSize: theme.type.label, marginBottom: 6, lineHeight: 21 }}>
         {connected
           ? 'Their phone reads the same stock and the same shopping list. Add something here, it shows up there.'
-          : 'openPantry keeps the pantry on this phone. To let someone else use it, both phones have to talk to one server you run — that is the only way two phones can share without an account.'}
+          : 'openPantry keeps the pantry on this phone. To let someone else use it, both phones talk to a self-hosted PocketBase server with accounts for your household.'}
       </Text>
       <Text style={{ color: colors.textMuted, fontSize: theme.type.label, marginBottom: 22, lineHeight: 21 }}>
-        You keep the server. No account here, nothing sent anywhere else.
+        You keep the server. No openPantry account, nothing sent anywhere else.
       </Text>
+
+      {legacyConfig && !connected && (
+        <View style={{ backgroundColor: colors.warningBg ?? colors.surfaceMuted, borderWidth: 1, borderColor: colors.border, borderRadius: theme.radii.md, padding: 12, marginBottom: 16 }}>
+          <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, lineHeight: 19 }}>
+            An older PostgREST server is still saved on this phone. That server type is no longer supported; your local pantry is safe. Connect to PocketBase below.
+          </Text>
+        </View>
+      )}
+
+      {pendingChoice && !connected && (
+        <View style={{ backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accentBorder, borderRadius: theme.radii.lg, padding: 16, marginBottom: 18, gap: 12 }}>
+          <Text style={{ color: colors.text, fontSize: theme.type.body, fontFamily: theme.fonts.medium }}>
+            This server already has a pantry
+          </Text>
+          <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, lineHeight: 19 }}>
+            The server has {pendingChoice.serverCount} {pendingChoice.serverCount === 1 ? 'item' : 'items'}. This phone has {pendingChoice.localCount} {pendingChoice.localCount === 1 ? 'item' : 'items'}. Which should the household use?
+          </Text>
+          <PrimaryButton label={`Use the server pantry (${pendingChoice.serverCount})`} onPress={() => { void resolveChoice('adopt'); }} />
+          <SecondaryButton label={`Keep this phone’s pantry (${pendingChoice.localCount})`} onPress={() => { void resolveChoice('upload'); }} />
+          <SecondaryButton label="Cancel" onPress={() => setPendingChoice(null)} />
+        </View>
+      )}
 
       {connected ? (
         <>
           <Card>
+            {houseName ? (
+              <>
+                <Row icon="home-outline" label="Pantry" value={houseName} />
+                <Divider />
+              </>
+            ) : null}
             <Row icon="server-outline" label="Server" value={savedAddress ?? ''} />
             <Divider />
-            <Row icon="basket-outline" label="Items on this phone" value={String(localCount)} />
+            <Row icon="basket-outline" label="Items in this pantry" value={String(itemCount)} />
           </Card>
+
+          {savedAddress ? (
+            <View style={{ marginBottom: 4 }}>
+              <SecondaryButton label="Open household page" onPress={() => { void Linking.openURL(savedAddress); }} />
+            </View>
+          ) : null}
 
           <SectionLabel>Members</SectionLabel>
           <Card>
@@ -320,7 +345,7 @@ export default function ServerScreen() {
             <Divider />
             <View style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
               <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, lineHeight: 19 }}>
-                There is no member list to show — the server is the shared thing. Anyone who enters this address joins.
+                Manage members on the household page. Anyone with an account on this server signs in to see the pantry.
               </Text>
             </View>
           </Card>
@@ -333,7 +358,7 @@ export default function ServerScreen() {
                 onPress={() => {
                   if (!savedAddress) return;
                   void Share.share({
-                    message: `Join our pantry in openPantry: open Settings → Add member, enter ${savedAddress}, then the code ${minted}.`,
+                    message: joinShareMessage(savedAddress, minted),
                   }).catch(() => showToast('Could not open the share sheet'));
                 }}
                 accessibilityRole="button"
@@ -390,7 +415,7 @@ export default function ServerScreen() {
                 onChangeText={text => {
                   setAddress(text);
                   setError(null);
-                  if (phase === 'choose') { setPhase('idle'); setRemote(null); }
+                  setPendingChoice(null);
                 }}
                 placeholder="192.168.1.20:8090"
                 placeholderTextColor={colors.textFaint}
@@ -411,50 +436,6 @@ export default function ServerScreen() {
                 }}
               />
             </>
-          )}
-
-          {/* What the probe found, and the decision that follows it. Without
-              this the screen connected and then showed nothing at all. */}
-          {phase === 'choose' && remote && (
-            <Animated.View
-              style={{
-                marginTop: 16,
-                opacity: reveal,
-                transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
-              }}
-            >
-              <View style={{ backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accentBorder, borderRadius: theme.radii.lg, padding: 16 }}>
-                <Text style={{ color: colors.text, fontSize: theme.type.body, fontFamily: theme.fonts.medium }}>
-                  {remote.houseId ? 'This server already has a pantry' : 'This server is empty'}
-                </Text>
-                <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, marginTop: 4, lineHeight: 19 }}>
-                  {remote.houseId
-                    ? localCount > 0
-                      ? `This phone has ${localCount} ${localCount === 1 ? 'item' : 'items'}. Which pantry should the household use?`
-                      : 'Load it onto this phone to see the household pantry.'
-                    : `Upload the ${localCount} ${localCount === 1 ? 'item' : 'items'} on this phone, and everyone else joins from there.`}
-                </Text>
-
-                {remote.houseId && localCount > 0 && (
-                  <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, marginTop: 10, lineHeight: 19 }}>
-                    Joining replaces the {localCount} {localCount === 1 ? 'item' : 'items'} on this phone with the household pantry.
-                  </Text>
-                )}
-
-                <View style={{ gap: 10, marginTop: 14 }}>
-                  {remote.houseId ? (
-                    <>
-                      <PrimaryButton label="Use the pantry from the server" onPress={() => { void finish('adopt'); }} />
-                      {localCount > 0 && (
-                        <SecondaryButton label="Replace it with this phone’s pantry" onPress={handleUploadOverRemote} />
-                      )}
-                    </>
-                  ) : (
-                    <PrimaryButton label="Upload this pantry" onPress={() => { void finish('upload'); }} />
-                  )}
-                </View>
-              </View>
-            </Animated.View>
           )}
 
           {/* PocketBase asks for the account that lives on that server. It
@@ -550,7 +531,7 @@ export default function ServerScreen() {
                 </Text>
               </View>
               <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, lineHeight: 19 }}>
-                Then open http://&lt;host&gt;:8090/_/ and create the superuser and one account. Come back here and choose “I run the server”.
+                Then open http://&lt;host&gt;:8090/ and create your household there. Come back here and choose “I run the server”.
               </Text>
             </View>
           )}
@@ -569,7 +550,7 @@ export default function ServerScreen() {
               busy={phase === 'checking'}
               disabled={
                 phase === 'checking' ||
-                phase === 'choose' ||
+                !!pendingChoice ||
                 (!!pbLogin && !(pbLogin.email.trim() && pbLogin.password))
               }
             />
@@ -583,48 +564,7 @@ export default function ServerScreen() {
           )}
 
           {mode !== 'choose' && (
-            <SecondaryButton label="Back" onPress={() => { setMode('choose'); setError(null); }} />
-          )}
-
-          {/* Advanced: only for someone connecting their own server. */}
-          {mode === 'connect' && (
-          <Tappable
-            onPress={() => setAdvancedOpen(open => !open)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: advancedOpen }}
-            accessibilityLabel="Advanced options"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 18, paddingVertical: 8 }}
-          >
-            <Ionicons name={advancedOpen ? 'chevron-down' : 'chevron-forward'} size={15} color={colors.textMuted} />
-            <Text style={{ color: colors.textMuted, fontSize: theme.type.label, fontFamily: theme.fonts.medium }}>Advanced</Text>
-          </Tappable>
-          )}
-
-          {advancedOpen && (
-            <View style={{ marginTop: 4 }}>
-              <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, marginBottom: 6, lineHeight: 18 }}>
-                Server key. The bundled server accepts any value, so you only need this if you put something in front of it that asks for one.
-              </Text>
-              <TextInput
-                value={key}
-                onChangeText={setKey}
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder={DEFAULT_KEY}
-                placeholderTextColor={colors.textFaint}
-                style={{
-                  backgroundColor: colors.surfaceMuted,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: theme.radii.md,
-                  paddingHorizontal: 16,
-                  height: 48,
-                  fontSize: theme.type.label,
-                  color: colors.text,
-                  fontFamily: theme.fonts.mono,
-                }}
-              />
-            </View>
+            <SecondaryButton label="Back" onPress={() => { setMode('choose'); setError(null); setPendingChoice(null); }} />
           )}
 
         </>

@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOpenPantryStore, InventoryItem, DEFAULT_HOUSE_OPTIONS } from '../../store/useOpenPantryStore';
+import { upgradeImageResolution } from '@/lib/productImage';
 import { theme } from '@/constants/theme';
 import { useC, useColors } from '@/lib/appearance';
 import { showMenu } from '@/lib/overlay';
@@ -128,7 +129,7 @@ const InventoryRow = React.memo(function InventoryRow({
       {/* Leading thumbnail — item photo, else category art, else icon */}
       {item.image_url ? (
         <Image
-          source={{ uri: item.image_url }}
+          source={{ uri: upgradeImageResolution(item.image_url) ?? item.image_url }}
           style={{ width: 64, height: 64, borderRadius: theme.radii.lg, backgroundColor: C.chipBg }}
         />
       ) : (

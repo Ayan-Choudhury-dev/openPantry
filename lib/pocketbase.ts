@@ -1,6 +1,7 @@
 import PocketBase, { type RecordModel } from 'pocketbase';
 import EventSourcePolyfill from 'react-native-sse';
 import { localLoadHouse, localSaveHouse } from './db/client';
+import { stripPocketBaseId, targetHouseRow } from './pocketbaseRows';
 import type {
   House,
   InventoryItem,
@@ -21,6 +22,7 @@ const CODE_TTL_MS = 10 * 60 * 1000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 let client: PocketBase | null = null;
+let baseUrl = '';
 
 export function getPocketBase(): PocketBase | null {
   return client;
@@ -32,6 +34,7 @@ export function initPocketBase(url: string): PocketBase {
   const g = globalThis as unknown as { EventSource?: unknown };
   if (!g.EventSource) g.EventSource = EventSourcePolyfill;
 
+  baseUrl = url.replace(/\/+$/, '');
   client = new PocketBase(url);
   // Realtime over SSE; the SDK ships the polyfill React Native needs.
   client.autoCancellation(false);
@@ -41,6 +44,7 @@ export function initPocketBase(url: string): PocketBase {
 export function clearPocketBase(): void {
   try { void client?.realtime.unsubscribe(); } catch { /* ignore */ }
   client = null;
+  baseUrl = '';
 }
 
 /** Is this address a PocketBase? Cheap probe, no auth needed. */
@@ -58,7 +62,7 @@ export async function probePocketBase(url: string): Promise<boolean> {
 export async function loginPocketBase(email: string, password: string): Promise<string | null> {
   if (!client) return 'No server set.';
   try {
-    await client.collection('users').authWithPassword(email, password);
+    await client.collection('users').authWithPassword(email.trim().toLowerCase(), password);
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : 'Sign-in failed';
@@ -67,6 +71,10 @@ export async function loginPocketBase(email: string, password: string): Promise<
 
 export function pocketBaseToken(): string {
   return client?.authStore.token ?? '';
+}
+
+export function pocketBaseBaseUrl(): string {
+  return baseUrl;
 }
 
 /** Restore a session from a stored token, so the app does not ask every launch. */
@@ -78,12 +86,7 @@ export function restorePocketBaseAuth(token: string): void {
 // ─── Row mapping ─────────────────────────────────────────────────────────────
 
 function toRecord(row: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(row)) {
-    if (v === undefined) continue;
-    out[k] = v;
-  }
-  return out;
+  return stripPocketBaseId(row);
 }
 
 /** Upsert by uid: PocketBase has no merge-duplicates, so try create then patch. */
@@ -103,32 +106,78 @@ async function upsert(collection: string, row: Record<string, unknown>): Promise
 
 // ─── Push / pull ─────────────────────────────────────────────────────────────
 
-export async function pbPushHouse(houseId: string): Promise<void> {
+export async function pbPushHouse(houseId: string, targetHouseId: string = houseId): Promise<void> {
   if (!client) return;
   const data = await localLoadHouse(houseId);
   if (!data) return;
 
   const { house, inventory, shoppingList, consumptionLogs, houseOptions } = data;
+  const sameHouse = targetHouseId === houseId;
 
-  await upsert('houses', {
-    uid: house.id,
-    name: house.name,
-    invite_code: house.invite_code,
-    owner_id: house.owner_id,
-    image_key: house.image_key ?? '',
-  });
+  if (sameHouse) {
+    await upsert('houses', {
+      uid: house.id,
+      name: house.name,
+      invite_code: house.invite_code,
+      owner_id: house.owner_id,
+      image_key: house.image_key ?? '',
+    });
+  }
 
   for (const item of inventory) {
-    await upsert('inventory', { ...item, uid: item.id, house_id: houseId });
+    await upsert('inventory', targetHouseRow({ ...item, uid: item.id, house_id: houseId }, targetHouseId));
   }
   for (const item of shoppingList) {
-    await upsert('shopping_list', { ...item, uid: item.id, house_id: houseId });
+    await upsert('shopping_list', targetHouseRow({ ...item, uid: item.id, house_id: houseId }, targetHouseId));
   }
   for (const log of consumptionLogs) {
-    await upsert('consumption_logs', { ...log, uid: log.id, house_id: houseId });
+    await upsert('consumption_logs', targetHouseRow({ ...log, uid: log.id, house_id: houseId }, targetHouseId));
   }
   for (const option of houseOptions) {
-    await upsert('house_options', { ...option, uid: option.id, house_id: houseId });
+    await upsert('house_options', targetHouseRow({ ...option, uid: option.id, house_id: houseId }, targetHouseId));
+  }
+}
+
+async function deleteServerHouseRows(collection: string, houseId: string): Promise<void> {
+  if (!client) return;
+  const rows = await client
+    .collection(collection)
+    .getFullList({ filter: `house_id="${houseId}"` });
+  for (const row of rows) {
+    await client.collection(collection).delete(row.id);
+  }
+}
+
+/** Replace all rows of a server house with this phone's local pantry. */
+export async function pbReplaceHouse(houseId: string, targetHouseId: string): Promise<void> {
+  if (!client) return;
+  for (const collection of ['inventory', 'shopping_list', 'consumption_logs', 'house_options']) {
+    await deleteServerHouseRows(collection, targetHouseId);
+  }
+  await pbPushHouse(houseId, targetHouseId);
+}
+
+/** Number of inventory rows on the server for a house, or null on error. */
+export async function pbServerInventoryCount(houseId: string): Promise<number | null> {
+  if (!client) return null;
+  try {
+    const page = await client
+      .collection('inventory')
+      .getList(1, 1, { filter: `house_id="${houseId}"` });
+    return page.totalItems ?? 0;
+  } catch {
+    return null;
+  }
+}
+
+/** Refresh the stored PocketBase auth token; returns the new token or null. */
+export async function refreshPocketBaseAuth(): Promise<string | null> {
+  if (!client || !client.authStore.token) return null;
+  try {
+    await client.collection('users').authRefresh();
+    return client.authStore.token ?? null;
+  } catch {
+    return null;
   }
 }
 
@@ -237,17 +286,18 @@ export async function pbCreatePairingCode(houseId: string): Promise<string | nul
 }
 
 export async function pbRedeemPairingCode(code: string): Promise<string | null> {
-  if (!client) return null;
+  if (!client || !baseUrl) return null;
   const normalized = code.trim().toUpperCase();
   if (normalized.length !== 6) return null;
   try {
-    const row = await client
-      .collection('pairing_codes')
-      .getFirstListItem(`code="${normalized}"`);
-    if (new Date(row.expires_at as string).getTime() < Date.now()) return null;
-    const houseId = row.house_id as string;
-    await client.collection('pairing_codes').delete(row.id);
-    return houseId;
+    const res = await fetch(`${baseUrl}/api/openpantry/redeem`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: normalized }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { house_id?: string };
+    return body.house_id ?? null;
   } catch {
     return null;
   }

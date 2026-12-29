@@ -1,0 +1,6 @@
+openPantry 1.1.5
+
+- F-Droid release: free-software barcode scanner (ZXing), no Google Play Services or Firebase, and no in-app self-update.
+- Self-hosted server: one Docker command, first-run household setup in the browser, and read-only pantry and shopping lists on the household page.
+- Item form uses chip rows for category and location; the count sheet was removed.
+- Shopping list hand-off: copy the list or open your chosen grocery app with the search box pre-filled.

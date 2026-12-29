@@ -3,15 +3,18 @@ import { File, Paths } from 'expo-file-system';
 import { getContentUriAsync } from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { clearUpdateNotification, showInstallReady } from './updateNotifications';
+import { isFdroidBuild } from '../modules/openpantry-apps';
 import { create } from 'zustand';
 
 // Lightweight self-update check against GitHub releases (no store, no account).
 // The app is distributed as an APK from GitHub, so the latest release tag is the
-// source of truth.
+// source of truth. F-Droid builds are signed and updated by F-Droid instead, so
+// the checker is disabled for that flavor.
 
-const REPO = 'Ayan-Choudhury-dev/openPantry';
-const RELEASES = `https://api.github.com/repos/${REPO}/releases/latest`;
+// Fork/self-host builds can point this at their own GitHub repo, or set it to
+// an empty string to disable the update check entirely.
+const REPO = (process.env.EXPO_PUBLIC_UPDATE_REPO ?? 'Ayan-Choudhury-dev/openPantry').trim();
+const RELEASES = REPO ? `https://api.github.com/repos/${REPO}/releases/latest` : '';
 
 export interface UpdateInfo {
   version: string;
@@ -51,8 +54,14 @@ function pickApk(assets: { name?: string; browser_download_url?: string; size?: 
   return { apkUrl: apk.browser_download_url, apkSize: apk.size ?? null };
 }
 
+/** False on F-Droid builds and on forks that disable the update repo. */
+export function updatesSupported(): boolean {
+  return !isFdroidBuild() && Boolean(REPO);
+}
+
 /** Returns the newer release when one exists, else null. Never throws. */
 export async function checkForUpdate(): Promise<UpdateInfo | null> {
+  if (!updatesSupported()) return null;
   try {
     const res = await fetch(RELEASES, {
       headers: { Accept: 'application/vnd.github+json' },
@@ -103,6 +112,9 @@ export async function downloadAndInstall(
   info: UpdateInfo,
   onProgress?: (fraction: number) => void,
 ): Promise<void> {
+  if (!updatesSupported()) {
+    throw new Error('Updates are handled by F-Droid on this build.');
+  }
   if (!info.apkUrl) throw new Error('This release has no APK attached.');
 
   const target = apkFile(info.version);
@@ -174,6 +186,7 @@ export const useUpdateFlow = create<UpdateFlow>((set, get) => ({
   open: false,
 
   check: async (options) => {
+    if (!updatesSupported()) return;
     if (get().phase === 'checking' || get().phase === 'downloading') return;
     set({ phase: 'checking', error: null });
     const info = await checkForUpdate();
@@ -196,10 +209,8 @@ export const useUpdateFlow = create<UpdateFlow>((set, get) => ({
     try {
       await downloadAndInstall(info, fraction => set({ progress: fraction }));
       set({ phase: 'opening' });
-      void showInstallReady(info.version);
     } catch (e) {
       set({ phase: 'error', error: e instanceof Error ? e.message : String(e) });
-      void clearUpdateNotification();
     }
   },
 
@@ -217,6 +228,7 @@ export const useUpdateFlow = create<UpdateFlow>((set, get) => ({
   closeSheet: () => set({ open: false }),
 
   preview: (mode) => {
+    if (!updatesSupported()) return;
     const fake: UpdateInfo = {
       version: '9.9.9',
       url: 'https://github.com/Ayan-Choudhury-dev/openPantry/releases/latest',
@@ -227,7 +239,7 @@ export const useUpdateFlow = create<UpdateFlow>((set, get) => ({
       set({ phase: 'available', info: fake, open: true, progress: 0, error: null });
       return;
     }
-    // Walk the bar and fire the completion notification, no network involved.
+    // Walk the bar with no network involved.
     set({ phase: 'downloading', info: fake, open: true, progress: 0, error: null });
     previewTimer = setInterval(() => {
       const next = Math.min(1, get().progress + 0.04);
@@ -236,7 +248,6 @@ export const useUpdateFlow = create<UpdateFlow>((set, get) => ({
         if (previewTimer) clearInterval(previewTimer);
         previewTimer = null;
         set({ phase: 'opening' });
-        void showInstallReady(fake.version);
       }
     }, 120);
   },
@@ -244,7 +255,6 @@ export const useUpdateFlow = create<UpdateFlow>((set, get) => ({
   reset: () => {
     if (previewTimer) clearInterval(previewTimer);
     previewTimer = null;
-    void clearUpdateNotification();
     set({ phase: 'idle', info: null, progress: 0, error: null, open: false });
   },
 }));

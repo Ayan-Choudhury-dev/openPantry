@@ -59,7 +59,7 @@ theme from `useColors()`, the sync error banner, and the overlay host.
         │ localSaveHouse    │ pushHouse (only if a server is configured)
  ┌──────▼──────────┐  ┌─────▼──────────────────┐
  │ openpantry.db SQLite │  │ PocketBase over HTTP(S) │
- │ WAL, 7 tables   │  │ self-hosted, anon key  │
+ │ WAL, 7 tables   │  │ self-hosted, PocketBase│
  └─────────────────┘  └────────────────────────┘
 ```
 
@@ -116,17 +116,20 @@ sign-out or house switch.
 
 ## Sync
 
-`lib/sync.ts` has three functions:
+`lib/sync.ts` is a thin seam over `lib/pocketbase.ts`:
 
 - `pushHouse(houseId)` — reads the local snapshot, then upserts `houses` and the
-  four child tables with `onConflict: 'id'`. No-op without a client.
-- `pullHouse(houseId)` — selects the house plus its child tables (logs ordered by
-  `consumed_at` descending) and writes them via `localSaveHouse`.
+  four child tables by `uid`. No-op without a PocketBase client.
+- `pullHouse(houseId)` — selects the house plus its child tables and writes them
+  via `localSaveHouse`.
 - `firstServerHouseId()` — adopts an existing server house on a fresh install.
+- `createPairingCode(houseId)` / `redeemPairingCode(code)` — mint an
+  authenticated code; redeem it through `POST /api/openpantry/redeem`.
 
-Auth is a shared anon key, not a user session. `lib/supabase.ts` builds the client
-from config read out of `meta` at startup, so sync is pure opt-in: no config, no
-client, no network calls.
+Auth is a PocketBase user session stored with the server config in SQLite
+`meta` (`server_url`, `server_backend`, `server_token`), so sync is pure opt-in:
+no config, no client, no network calls. PocketBase is the only backend; a
+legacy PostgREST config is ignored and local data is untouched.
 
 Conflict model: last write wins at row granularity. The store debounces, then
 pushes the whole house, so a row edited offline on two devices ends up as
@@ -137,12 +140,11 @@ pull.
 Known limits, stated plainly:
 
 - No tombstones, no vector clocks, no per-row `updated_at` comparison.
-- No pull-on-change and no background sync; pull happens on connect/adopt.
 - No retry queue: a failed push surfaces as `syncError` and is otherwise dropped.
 - Images are local file URIs (`lib/upload.ts`), so `image_url` does not resolve on
   another device.
-- Multi-user households are off (`FEATURES.household = false`); `joinHouse`
-  returns false and member management is stubbed.
+- Multi-user households are off (`FEATURES.household = false`); member
+  management lives on the self-hosted household web page.
 
 ## Backend topology
 
@@ -151,27 +153,30 @@ Known limits, stated plainly:
 ```
         :8090
  client ──► PocketBase ──► SQLite in pb_data/ (volume)
-              └── /_/  (admin UI, superuser only)
+              ├── /      (household page: setup, read-only lists, members)
+              ├── /_/    (admin UI, superuser only, recovery)
+              └── /api/openpantry/*  (setup, status, redeem, claim hooks)
 ```
 
-- **Collections** — `houses`, `inventory`, `shopping_list`, `consumption_logs`,
-  `house_options`, `pairing_codes`, created by
-  `scripts/pocketbase-bootstrap.mjs`. Each row keeps the app's uuid in a `uid`
-  field, because PocketBase ids are 15-character alphanumerics and rewriting them
-  would mean migrating every phone.
+- **Migrations** — `backend/pocketbase/pb_migrations/` creates `houses`,
+  `inventory`, `shopping_list`, `consumption_logs`, `house_options`,
+  `pairing_codes`, plus the `users` invite fields. Applied on boot; no manual
+  import.
 - **Auth** — one `users` record per person on that server. Collection rules let
   any authenticated user read and write the household's rows; it is a
   single-household server, not multi-tenant.
 - **Realtime** — SSE. The app subscribes while it is in the foreground and
   reloads the house on a change; `react-native-sse` supplies the `EventSource`
-  that Hermes lacks.
-- **Pairing** — `pairing_codes` is the one collection readable without a session,
-  so a joining phone can redeem a six-character code before it signs in.
+  that Hermes lacks. The household web page also subscribes for live lists.
+- **Pairing** — `pairing_codes` is create-only for authenticated users and
+  superuser-only for reads/deletes; redemption goes through the public
+  `POST /api/openpantry/redeem` hook, which validates expiry and deletes the row.
+- **First run** — `POST /api/openpantry/setup` creates the first user + house
+  atomically, only while the server has no users; `GET /api/openpantry/status`
+  drives the web page's setup vs sign-in choice.
 
-`lib/sync.ts` is the seam: `pushHouse` / `pullHouse` / `firstServerHouseId` /
-pairing route to PocketBase when its client exists, and to the PostgREST client
-otherwise. The old Postgres bundle was removed from the repo at v1.0.14; its
-compose file is in git history at `v1.0.13`.
+The old Postgres bundle was removed at v1.0.14; its compose file is in git
+history at `v1.0.13`.
 
 ## Build targets
 
@@ -183,8 +188,12 @@ compose file is in git history at `v1.0.13`.
 
 Bundle id is `io.github.ayanchoudhurydev.openpantry` on both native platforms. Android
 also ships as a sideloaded APK from GitHub releases, which is why `lib/updates.ts`
-checks for a newer version at startup. Native modules (`expo-sqlite`,
-`expo-camera`, `expo-haptics`, `expo-image-picker`) need a dev-client rebuild.
+checks for a newer version at startup (GitHub flavor only; F-Droid builds disable
+it and drop `REQUEST_INSTALL_PACKAGES`). Native modules (`expo-sqlite`,
+`expo-haptics`, `expo-image-picker`, and the local modules under `modules/` —
+`openpantry-apps`, `openpantry-scanner`) need a native rebuild. Barcode scanning
+uses ZXing via `modules/openpantry-scanner`, with no Google Play Services / ML
+Kit.
 
 ## Design tokens
 

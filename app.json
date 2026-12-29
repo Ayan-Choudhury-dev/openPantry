@@ -2,7 +2,7 @@
   "expo": {
     "name": "openPantry",
     "slug": "openpantry",
-    "version": "1.1.4",
+    "version": "1.1.5",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "openpantry",
@@ -19,9 +19,7 @@
       "predictiveBackGestureEnabled": false,
       "package": "io.github.ayanchoudhurydev.openpantry",
       "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.REQUEST_INSTALL_PACKAGES",
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.CAMERA"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -41,12 +39,6 @@
           "photosPermission": "openPantry uses your photos so you can add images to inventory items."
         }
       ],
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "openPantry uses the camera to scan product barcodes when adding items."
-        }
-      ],
       "expo-font",
       [
         "expo-splash-screen",
@@ -59,8 +51,7 @@
       "expo-status-bar",
       "expo-sharing",
       "expo-sqlite",
-      "expo-web-browser",
-      "expo-notifications"
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

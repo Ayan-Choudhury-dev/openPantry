@@ -20,8 +20,8 @@ Not by default. Two exceptions, both visible in the code:
 
 - On launch it requests the latest release tag from the GitHub API to check for
   updates (`lib/updates.ts`). No identifying data is sent.
-- If *you* configure a self-hosted backend under **Profile → Self-hosted
-  backend**, the app pushes your pantry to that URL.
+- If *you* configure a self-hosted backend under **Settings → Add member**,
+  the app pushes your pantry to that URL.
 
 ### What happens if I uninstall the app?
 
@@ -38,29 +38,34 @@ Two options:
    `Name,Quantity,Category,Location` — so photos, barcodes, shopping-list
    entries, and consumption history are **not** included.
 2. **Add member.** Run the bundled Docker backend, connect the old phone and
-   upload, then on the new phone enter the same address and choose **Use the
-   pantry from the server**. This carries the full dataset.
+   upload, then on the new phone enter the same address and sign in; the server
+   pantry loads onto it. This carries the full dataset.
 
 ### What is the self-hosted backend, and what is it not?
 
-It is Postgres + PostgREST + nginx in Docker, serving a read-only dashboard and a
-`/rest/v1/*` API. It is **not** a hosted service and has **no authentication**:
-the anon key can be any non-empty string, Row Level Security is disabled, and
-anyone who can reach the URL can read and write everything. Keep it on your LAN,
-behind Tailscale, or add TLS and real auth before exposing it. Details in
+It is PocketBase in Docker — one container, SQLite, one household per server,
+and real accounts for that household. Open `http://<host>:8090/` after
+`docker compose up -d` to create the household; the same page shows read-only
+Pantry and Shopping list, members, invite links, and joining codes. It is
+**not** a hosted service: you run it yourself, and any signed-in member of the
+household can read and write its data. Keep it on your LAN or behind Tailscale,
+and put TLS in front before exposing it. Details in
 [SELF_HOSTING.md](SELF_HOSTING.md).
 
 ### Is sync realtime?
 
-No. Changes are pushed as you make them, but a second device only sees them
-after a manual **Restore from server**. Conflicts resolve last-write-wins.
+Yes: the app subscribes to PocketBase realtime change events and reloads the
+house, so a second device updates while both phones are open. The household web
+page updates its read-only lists live too. Conflicts resolve last-write-wins.
 
 ### Why does barcode scanning ask for the camera?
 
-The scanner uses `expo-camera`. `android.permission.CAMERA` is declared in
-`app.json`, and the permission is requested when you open the scanner, not at
-launch. Decline it and everything else still works — you can type barcodes in by
-hand. `RECORD_AUDIO` and `SYSTEM_ALERT_WINDOW` are explicitly blocked.
+The scanner uses the local `modules/openpantry-scanner` module (ZXing
+Android Embedded, Apache-2.0) — no Google Play Services or ML Kit.
+`android.permission.CAMERA` is declared in the manifest, and the permission is
+requested when you open the scanner, not at launch. Decline it and everything
+else still works — you can type barcodes in by hand. `RECORD_AUDIO` and
+`SYSTEM_ALERT_WINDOW` are explicitly blocked.
 
 ### Why are there two APKs?
 
@@ -82,16 +87,17 @@ project, but the result is **unverified**.
 
 ### How do I update?
 
-The app checks GitHub releases on launch. When a newer version exists it shows a
-dialog with a **Download** button that opens the release page. Download the APK
-and install it over the old one — the database survives, as long as the signing
-key has not changed. There is no in-app installer.
+GitHub APK builds check GitHub releases on launch. When a newer version exists
+the Updates sheet downloads the matching APK and hands it to Android's installer
+— your pantry survives, as long as the signing key has not changed. F-Droid
+builds disable the in-app updater and update through the F-Droid client.
 
 ### Why not use Expo Go?
 
-openPantry depends on native modules (`expo-sqlite`, `expo-camera`,
-`expo-image-picker`, `expo-haptics`, `expo-sharing`, `expo-file-system`) that
-Expo Go does not include. Build a dev client with `npx expo run:android`.
+openPantry depends on native modules (`expo-sqlite`, the local
+`openpantry-scanner` and `openpantry-apps`, `expo-image-picker`, `expo-haptics`,
+`expo-sharing`, `expo-file-system`) that Expo Go does not include. Build a dev
+client with `npx expo run:android`.
 
 ### Can I use it on the web?
 

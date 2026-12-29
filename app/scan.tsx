@@ -1,23 +1,22 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, ScrollView, Image, Linking, ActivityIndicator, TextInput } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, ScrollView, Image, Linking, ActivityIndicator, TextInput, AppState, PermissionsAndroid, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScannerView } from '../modules/openpantry-scanner';
 import { Tappable } from '../components/ui/tappable';
 import { Text } from '../components/ui/text';
 import { PickerSheet } from '../components/PickerSheet';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { useOpenPantryStore, type InventoryItem } from '../store/useOpenPantryStore';
 import { lookupProduct } from '../lib/productLookup';
+import { upgradeImageResolution } from '../lib/productImage';
 import { theme } from '@/constants/theme';
 import { useColors } from '@/lib/appearance';
 import { showToast } from '@/lib/overlay';
 import { tapHaptic } from '@/lib/haptics';
 
-const BARCODE_TYPES: NonNullable<
-  React.ComponentProps<typeof CameraView>['barcodeScannerSettings']
->['barcodeTypes'] = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'itf14'];
+const BARCODE_TYPES = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'itf14'];
 
 /** Loose name key for matching a scanned product against what's already stored. */
 const normalizeName = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -40,7 +39,39 @@ export default function ScanScreen() {
   const { inventory, houseOptions, addInventoryItem, editInventoryItem, restockInventory, logConsumption, addHouseOption } = useOpenPantryStore();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const [permission, requestPermission] = useCameraPermissions();
+  const scannerSupported = Platform.OS === 'android';
+  const [permission, setPermission] = useState<{ granted: boolean; canAskAgain: boolean } | null>(null);
+
+  const refreshPermission = useCallback(async () => {
+    if (!scannerSupported) {
+      setPermission({ granted: false, canAskAgain: false });
+      return;
+    }
+    const granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA);
+    setPermission({ granted, canAskAgain: true });
+  }, [scannerSupported]);
+
+  const requestPermission = useCallback(async () => {
+    if (!scannerSupported) return;
+    const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA, {
+      title: 'Camera access',
+      message: 'openPantry uses the camera to scan product barcodes.',
+      buttonPositive: 'Allow',
+      buttonNegative: 'Not now',
+    });
+    setPermission({
+      granted: result === PermissionsAndroid.RESULTS.GRANTED,
+      canAskAgain: result !== PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN,
+    });
+  }, [scannerSupported]);
+
+  useEffect(() => {
+    void refreshPermission();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') void refreshPermission();
+    });
+    return () => sub.remove();
+  }, [refreshPermission]);
 
   const [pending, setPending] = useState<Pending[]>([]);
   const [continuous, setContinuous] = useState(false); // single scan is the default
@@ -101,7 +132,7 @@ export default function ScanScreen() {
           // last one, else fall back to Pantry and let the chip change it.
           location: known?.location ?? lastLocation ?? 'Pantry',
           qty: 1,
-          imageUrl: known?.image_url,
+          imageUrl: upgradeImageResolution(known?.image_url),
           status: known ? 'ready' : 'looking-up',
           mode: known ? 'topup' : 'new',
           existingId: known?.id,
@@ -123,7 +154,7 @@ export default function ScanScreen() {
             brand: result.brand,
             category: byName?.category ?? result.category,
             location: p.location || byName?.location || lastLocation || 'Pantry',
-            imageUrl: result.imageUrl ?? byName?.image_url,
+            imageUrl: result.imageUrl ?? upgradeImageResolution(byName?.image_url),
             status: 'ready' as const,
             mode: byName ? ('topup' as const) : ('new' as const),
             existingId: byName?.id,
@@ -195,18 +226,22 @@ export default function ScanScreen() {
           Camera access needed
         </Text>
         <Text style={{ fontSize: theme.type.label, color: colors.textMuted, textAlign: 'center' }}>
-          openPantry uses the camera to scan product barcodes.
+          {scannerSupported
+            ? 'openPantry uses the camera to scan product barcodes.'
+            : 'Barcode scanning is available in the Android app.'}
         </Text>
-        <Tappable
-          onPress={permission.canAskAgain ? requestPermission : () => Linking.openSettings()}
-          accessibilityRole="button"
-          accessibilityLabel="Grant camera access"
-          style={{ marginTop: 8, backgroundColor: colors.accent, borderRadius: theme.radii.md, minHeight: 48, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Text style={{ color: colors.onAccent, fontFamily: theme.fonts.medium, fontSize: theme.type.md }}>
-            {permission.canAskAgain ? 'Allow camera' : 'Open settings'}
-          </Text>
-        </Tappable>
+        {scannerSupported && (
+          <Tappable
+            onPress={permission.canAskAgain ? requestPermission : () => Linking.openSettings()}
+            accessibilityRole="button"
+            accessibilityLabel="Grant camera access"
+            style={{ marginTop: 8, backgroundColor: colors.accent, borderRadius: theme.radii.md, minHeight: 48, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={{ color: colors.onAccent, fontFamily: theme.fonts.medium, fontSize: theme.type.md }}>
+              {permission.canAskAgain ? 'Allow camera' : 'Open settings'}
+            </Text>
+          </Tappable>
+        )}
         <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" style={{ padding: 12 }}>
           <Text style={{ color: colors.textMuted, fontSize: theme.type.label }}>Not now</Text>
         </Tappable>
@@ -223,11 +258,10 @@ export default function ScanScreen() {
   return (
     <BottomSheetModalProvider>
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <CameraView
+      <ScannerView
         style={{ flex: 1 }}
-        facing="back"
-        barcodeScannerSettings={{ barcodeTypes: BARCODE_TYPES }}
-        enableTorch={torch}
+        barcodeTypes={BARCODE_TYPES}
+        torch={torch}
         onBarcodeScanned={pausedRef.current ? undefined : handleScan}
       >
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -279,7 +313,7 @@ export default function ScanScreen() {
             {pausedRef.current ? 'Captured — tap Scan again' : 'Point at a barcode'}
           </Text>
         </View>
-      </CameraView>
+      </ScannerView>
 
       <View style={{ backgroundColor: colors.background, borderTopLeftRadius: theme.radii.xl, borderTopRightRadius: theme.radii.xl, marginTop: -theme.radii.xl, paddingBottom: insets.bottom + 12, maxHeight: '58%' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 }}>

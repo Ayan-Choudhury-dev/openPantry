@@ -18,10 +18,8 @@ import { Text } from '../components/ui/text';
 import { theme } from '@/constants/theme';
 import { useColors } from '@/lib/appearance';
 import { showDialog } from '@/lib/overlay';
-import { saveServerConfig, normalizeAddress, DEFAULT_SERVER_KEY } from '@/lib/serverConfig';
-import { initSupabase, testConnection } from '@/lib/supabase';
 
-type Step = 'welcome' | 'name' | 'household' | 'pantry' | 'staples' | 'where';
+type Step = 'welcome' | 'name' | 'household' | 'pantry' | 'staples';
 
 const STAPLES: { name: string; category: string; location: string }[] = [
   { name: 'Milk',      category: 'Dairy',      location: 'Fridge' },
@@ -93,13 +91,11 @@ export default function OnboardingScreen() {
   const [step, setStep] = useState<Step>('welcome');
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  /** Asked up front: a shared kitchen is the only reason to offer a server. */
+  /** Solo vs shared changes the household name flow. */
   const [household, setHousehold] = useState<'solo' | 'shared' | null>(null);
   /** Named here so the household has an identity before the first item lands. */
   const [houseName, setHouseName] = useState('');
   const [houseNameTouched, setHouseNameTouched] = useState(false);
-  const [serverMode, setServerMode] = useState(false);
-  const [serverUrl, setServerUrl] = useState('');
   const [busy, setBusy] = useState(false);
 
   const enter = useRef(new Animated.Value(1)).current;
@@ -132,21 +128,6 @@ export default function OnboardingScreen() {
     if (busy) return;
     setBusy(true);
     try {
-      const server = serverMode && serverUrl.trim()
-        ? { url: normalizeAddress(serverUrl), anonKey: DEFAULT_SERVER_KEY }
-        : null;
-      if (server) {
-        const err = await testConnection(server);
-        if (err) {
-          showDialog({
-            title: 'Could not reach that server',
-            message: `${err}\n\nCheck the address and that the server is running, or skip this and set it up later in Settings.`,
-            cancelLabel: null,
-          });
-          return;
-        }
-      }
-
       const error = await signUp(name.trim());
       if (error) {
         showDialog({ title: 'Unable to continue', message: error, cancelLabel: null });
@@ -170,12 +151,6 @@ export default function OnboardingScreen() {
         }
       });
 
-      if (server) {
-        await saveServerConfig(server);
-        initSupabase(server);
-        await useOpenPantryStore.getState().syncNow();
-      }
-
       // Write the new pantry before the tabs mount. The mirror is debounced, and
       // anything that reads it back first would see an empty database.
       await flushLocalSave();
@@ -188,9 +163,7 @@ export default function OnboardingScreen() {
     }
   };
 
-  const order: Step[] = household === 'solo'
-    ? ['welcome', 'name', 'household', 'pantry', 'staples']
-    : ['welcome', 'name', 'household', 'pantry', 'staples', 'where'];
+  const order: Step[] = ['welcome', 'name', 'household', 'pantry', 'staples'];
   const stepIndex = order.indexOf(step);
 
   const suggestedHouseName = household === 'shared'
@@ -198,11 +171,7 @@ export default function OnboardingScreen() {
     : `${name.trim() || 'My'}'s pantry`;
   const effectiveHouseName = houseName.trim() || suggestedHouseName;
 
-  /** Solo kitchens never see the server step; shared ones get it after staples. */
-  const afterStaples = () => {
-    if (household === 'shared') setStep('where');
-    else void finish();
-  };
+  const afterStaples = () => { void finish(); };
 
   return (
     <KeyboardAvoidingView
@@ -329,7 +298,7 @@ export default function OnboardingScreen() {
 
               {household === 'shared' && (
                 <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, marginTop: 14, lineHeight: 19 }}>
-                  Next step asks where it should live. You can skip it and set this up later in Settings.
+                  You can connect a server later in Settings → Add member.
                 </Text>
               )}
             </View>
@@ -420,61 +389,6 @@ export default function OnboardingScreen() {
             </View>
           )}
 
-          {step === 'where' && (
-            <View>
-              <Text style={{ fontSize: 30, color: colors.text, fontFamily: theme.fonts.displayBold, letterSpacing: -0.4 }}>
-                Where should the shared pantry live?
-              </Text>
-              <Text style={{ color: colors.textMuted, fontSize: theme.type.md, marginTop: 8, marginBottom: 20, lineHeight: 22 }}>
-                Sharing needs somewhere every phone can reach. Start on this device if you would rather set that up later.
-              </Text>
-
-              <View style={{ gap: 12 }}>
-                <OptionCard
-                  selected={!serverMode}
-                  icon="phone-portrait-outline"
-                  title="On this device for now"
-                  subtitle="Works offline. You can connect a server later in Settings"
-                  onPress={() => setServerMode(false)}
-                />
-                <OptionCard
-                  selected={serverMode}
-                  icon="server-outline"
-                  title="My own server"
-                  subtitle="Everyone's phone sees the same stock and shopping list"
-                  onPress={() => setServerMode(true)}
-                />
-              </View>
-
-              {serverMode && (
-                <View style={{ gap: 10, marginTop: 16 }}>
-                  <TextInput
-                    style={{
-                      backgroundColor: colors.surfaceMuted,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderRadius: theme.radii.md,
-                      paddingHorizontal: 16,
-                      height: 52,
-                      fontSize: theme.type.body,
-                      color: colors.text,
-                      fontFamily: theme.fonts.mono,
-                    }}
-                    placeholder="192.168.1.20:8000"
-                    placeholderTextColor={colors.textFaint}
-                    value={serverUrl}
-                    onChangeText={setServerUrl}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="url"
-                  />
-                  <Text style={{ color: colors.textFaint, fontSize: theme.type.caption, lineHeight: 18 }}>
-                    The address you open your openPantry server on. Not running one yet? Skip this and set it up later in Settings.
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
         </Animated.View>
 
         <View style={{ gap: 10, marginTop: 32 }}>
@@ -518,17 +432,6 @@ export default function OnboardingScreen() {
             </>
           )}
 
-          {step === 'where' && (
-            <>
-              <PrimaryButton
-                label={serverMode ? 'Connect & finish' : 'Finish setup'}
-                onPress={finish}
-                disabled={busy || (serverMode && !serverUrl.trim())}
-                busy={busy}
-              />
-              <SecondaryButton label="Back" onPress={() => setStep('staples')} disabled={busy} />
-            </>
-          )}
         </View>
 
         <Text style={{ color: colors.textFaint, fontSize: theme.type.caption, textAlign: 'center', marginTop: 20, lineHeight: 18 }}>

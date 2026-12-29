@@ -51,7 +51,7 @@ export interface LocalHouseData {
   houseOptions: HouseOption[];
 }
 
-/** Persist a full snapshot of one house's data (called after a Supabase fetch). */
+/** Persist a full snapshot of one house's data (called after a PocketBase fetch). */
 export async function localSaveHouse(houseId: string, data: LocalHouseData): Promise<void> {
   const db = await getDb();
   await db.withTransactionAsync(async () => {

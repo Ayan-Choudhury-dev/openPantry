@@ -18,8 +18,7 @@ import { NativeSheet } from '../../components/NativeSheet';
 import { theme, accents, type AccentKey } from '@/constants/theme';
 import { useAppearance, useColors } from '@/lib/appearance';
 import { getServerConfig } from '@/lib/serverConfig';
-import { currentVersion, useUpdateFlow, hasSavedApk } from '@/lib/updates';
-import { showInstallReady } from '@/lib/updateNotifications';
+import { currentVersion, useUpdateFlow, hasSavedApk, updatesSupported } from '@/lib/updates';
 import { useDevFlags } from '@/lib/devFlags';
 import { flushLocalSave, useOpenPantryStore } from '@/store/useOpenPantryStore';
 import { showDialog, showToast } from '@/lib/overlay';
@@ -61,6 +60,7 @@ export default function ProfileScreen() {
   const openUpdateSheet = useUpdateFlow(s => s.openSheet);
   const previewUpdate = useUpdateFlow(s => s.preview);
   const installSaved = useUpdateFlow(s => s.installSaved);
+  const canSelfUpdate = updatesSupported();
 
   const [renameOpen, setRenameOpen] = useState(false);
 
@@ -459,33 +459,37 @@ export default function ProfileScreen() {
       <SectionHeader title="About" />
       <Card>
         <SettingRow icon="information-circle-outline" label="App version" value={currentVersion()} chevron={false} />
-        <Divider />
-        <SettingRow
-          icon="cloud-download-outline"
-          label="Updates"
-          value={
-            updatePhase === 'checking'
-              ? 'Checking…'
-              : updatePhase === 'downloading'
-                ? `Downloading ${Math.round(updateProgress * 100)}%`
-                : updateInfo && hasSavedApk(updateInfo.version)
-                  ? 'Ready to install'
-                  : updatePhase === 'available'
-                    ? `${updateInfo?.version ?? ''} available`
-                    : updatePhase === 'current'
-                      ? 'Up to date'
-                      : undefined
-          }
-          onPress={() => {
-            if (updateInfo && hasSavedApk(updateInfo.version)) {
-              void installSaved(updateInfo.version);
-            } else if (updatePhase === 'available' || updatePhase === 'downloading') {
-              openUpdateSheet();
-            } else {
-              void checkForUpdates({ openWhenAvailable: true });
-            }
-          }}
-        />
+        {canSelfUpdate && (
+          <>
+            <Divider />
+            <SettingRow
+              icon="cloud-download-outline"
+              label="Updates"
+              value={
+                updatePhase === 'checking'
+                  ? 'Checking…'
+                  : updatePhase === 'downloading'
+                    ? `Downloading ${Math.round(updateProgress * 100)}%`
+                    : updateInfo && hasSavedApk(updateInfo.version)
+                      ? 'Ready to install'
+                      : updatePhase === 'available'
+                        ? `${updateInfo?.version ?? ''} available`
+                        : updatePhase === 'current'
+                          ? 'Up to date'
+                          : undefined
+              }
+              onPress={() => {
+                if (updateInfo && hasSavedApk(updateInfo.version)) {
+                  void installSaved(updateInfo.version);
+                } else if (updatePhase === 'available' || updatePhase === 'downloading') {
+                  openUpdateSheet();
+                } else {
+                  void checkForUpdates({ openWhenAvailable: true });
+                }
+              }}
+            />
+          </>
+        )}
         <Divider />
         <SettingRow icon="help-circle-outline" label="Send feedback" onPress={() => Linking.openURL('mailto:hello@openpantry.app?subject=openPantry%20feedback')} />
       </Card>
@@ -516,27 +520,24 @@ export default function ProfileScreen() {
       </Tappable>
       {devOpen && (
       <Card>
-        <SettingRow
-          icon="bug-outline"
-          label="Preview update sheet"
-          value="available"
-          onPress={() => previewUpdate('available')}
-        />
-        <Divider />
-        <SettingRow
-          icon="download-outline"
-          label="Preview download"
-          value="progress + shade"
-          onPress={() => previewUpdate('downloading')}
-        />
-        <Divider />
-        <SettingRow
-          icon="notifications-outline"
-          label="Test notification"
-          value="install ready"
-          onPress={() => { void showInstallReady(currentVersion()); showToast('Notification posted'); }}
-        />
-        <Divider />
+        {canSelfUpdate && (
+          <>
+            <SettingRow
+              icon="bug-outline"
+              label="Preview update sheet"
+              value="available"
+              onPress={() => previewUpdate('available')}
+            />
+            <Divider />
+            <SettingRow
+              icon="download-outline"
+              label="Preview download"
+              value="progress + shade"
+              onPress={() => previewUpdate('downloading')}
+            />
+            <Divider />
+          </>
+        )}
         <SettingRow
           icon="leaf-outline"
           label="Seed sample pantry"

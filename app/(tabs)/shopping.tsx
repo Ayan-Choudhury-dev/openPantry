@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { upgradeImageResolution } from '@/lib/productImage';
 import { View, ScrollView, TextInput, RefreshControl, Animated, Easing, Share, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -73,7 +74,7 @@ const ShoppingRow = React.memo(function ShoppingRow({
       </Tappable>
 
       {image ? (
-        <Image source={{ uri: image }} style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken }} />
+        <Image source={{ uri: upgradeImageResolution(image) ?? image }} style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken }} />
       ) : categoryImage(category ?? '') ? (
         <View style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           <Image source={categoryImage(category ?? '')!} style={{ width: 34, height: 34 }} resizeMode="contain" />

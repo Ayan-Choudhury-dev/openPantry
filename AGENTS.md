@@ -4,7 +4,7 @@ Guidelines for AI agents working in this repo. Read before making changes.
 
 ## Project state
 
-The migration from gluestack-ui to nativewind + plain Tailwind and from Expo SDK 54 → 57 is complete and committed. Keep these invariants:
+The migration from gluestack-ui to nativewind + plain Tailwind and from Expo SDK 54 → 58 is complete and committed. Keep these invariants:
 
 - `components/ui/*` are thin wrappers that forward `className` to native primitives (`Pressable`, `Text`, `View`).
 - `components/ui/gluestack-ui-provider/`, `*.web.tsx`, and `styles.tsx` files are gone — do not resurrect them.
@@ -38,6 +38,6 @@ After any change:
 
 ## Other rules
 
-- Never commit secrets (Supabase keys from `.env`).
-- The store is `store/useOpenPantryStore.ts` (zustand + Supabase, debounced fire-and-forget writes).
+- Never commit secrets (`.env` entries, tokens in `.mcp.json`).
+- The store is `store/useOpenPantryStore.ts` (Zustand; every mutation lives there, persisted to local SQLite via `localSaveHouse` and optionally synced through `lib/sync.ts`).
 - Never commit or revert anything without the user asking.

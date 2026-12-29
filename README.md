@@ -71,20 +71,16 @@ cp .env.example .env
 docker compose up -d          # http://<host>:8090
 ```
 
-Open `http://<host>:8090/_/`, create the superuser, then create the collections
-and a household account:
+Open `http://<host>:8090/` and create your household (household name, your
+name, email, password). The schema migrates itself on first boot; no collection
+import or superuser step is needed.
 
-```bash
-PB_URL=http://<host>:8090 PB_ADMIN_EMAIL=you@example.com PB_ADMIN_PASSWORD=... \
-  node scripts/pocketbase-bootstrap.mjs
-```
+See [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) for the household page, TLS,
+backups and Tailscale. Then in the app: **Settings → Add member → I run the
+server → the address → sign in**.
 
-See [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) for TLS, backups and
-Tailscale. Then in the app: **Settings → Add member → the address → your
-account**.
-
-The older Postgres + PostgREST bundle in `backend/` still works and is
-documented in the same guide, but new installs should use PocketBase.
+The app supports PocketBase only. The old Postgres + PostgREST bundle was
+removed at v1.0.14; its compose file is still in git history at `v1.0.13`.
 
 ### Checks
 
@@ -105,13 +101,13 @@ store/
   useOpenPantryStore.ts   # Zustand store (profile, pantry, shopping list, logs)
 lib/
   db/                # SQLite schema + local client
-  sync.ts            # push/pull, routed to whichever backend is configured
+  sync.ts            # push/pull seam, routed to PocketBase
   pocketbase.ts      # PocketBase client: auth, push/pull, realtime
   predictions.ts     # Restock prediction logic
 components/
   NativeSheet.tsx    # JS bottom sheet
   ui/                # Thin NativeWind primitives
-backend/             # Self-hosted backends (optional): pocketbase/ + legacy Postgres
+backend/             # Self-hosted backend (optional): pocketbase/
 metadata/
   *.yml              # F-Droid listing metadata
 Makefile             # Developer shortcuts (make install / android / backend-up)
@@ -136,11 +132,12 @@ removes the data.
 - [`DESIGN.md`](DESIGN.md) — design tokens and screen rules
 - [`docs/MOBILE.md`](docs/MOBILE.md) — dev builds, running on a phone, troubleshooting
 - [`docs/APP_STORES.md`](docs/APP_STORES.md) — Play, F-Droid and direct APK status
-- [`docs/API.md`](docs/API.md) — the PostgREST surface of the optional backend
+- [`docs/API.md`](docs/API.md) — the PocketBase API surface the app talks to
 - [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) — running your own server
 - [`docs/DATA_IMPORTS.md`](docs/DATA_IMPORTS.md) — CSV import/export format
 - [`docs/FAQ.md`](docs/FAQ.md) — common questions
 - [`docs/LAUNCH.md`](docs/LAUNCH.md) — what is ready and what is not
+- [`HANDOVER.md`](HANDOVER.md) — project state, known limits and next steps for whoever picks this up
 
 ## Roadmap
 

@@ -196,7 +196,7 @@ interface openPantryState {
   /** Re-read own membership from the DB (e.g. after being removed by the owner). */
   refreshMembership: () => Promise<void>;
 
-  // Data sync: load everything from Supabase for the current house
+  // Data sync: load everything from PocketBase for the current house
   loadHouseData: (houseId: string) => Promise<void>;
   /** Adopt a house pulled from the self-hosted server (restore). */
   adoptServerHouse: (houseId: string) => Promise<boolean>;
@@ -231,7 +231,7 @@ interface openPantryState {
 
 // ─── Persistence (local-only) ─────────────────────────────────────────────────
 // The store subscription at the bottom mirrors every change into SQLite, so the
-// old Supabase write helpers are no-ops kept for call-site stability.
+// old server write helpers are no-ops kept for call-site stability.
 
 function reportSyncError(message: string) {
   try {

@@ -1,4 +1,4 @@
-# Glean — developer shortcuts
+# openPantry — developer shortcuts
 
 .PHONY: install android typecheck test backend-up backend-down backend-logs
 

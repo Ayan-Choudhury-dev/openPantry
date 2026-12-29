@@ -1,12 +1,9 @@
 # openPantry API
 
 The optional backend is PocketBase: one container, SQLite, an admin panel at
-`/_/`, and a small household page at `/`.
-
-The Postgres + PostgREST bundle that came before it is no longer in this repo.
-Its API is documented in git at `v1.0.13` (`docs/API.md` on that tag) for anyone
-still running it; the app can still talk to it, but nothing new should start
-there.
+`/_/`, and a household web page at `/`. PocketBase is the only backend the app
+speaks; the old PostgREST bundle was removed at v1.0.14 and its API remains in
+git at `v1.0.13`.
 
 ## Base URL
 
@@ -32,12 +29,39 @@ server, not a multi-tenant service.
 ## Collections
 
 `houses`, `inventory`, `shopping_list`, `consumption_logs`, `house_options`,
-`pairing_codes`. Each row keeps the app's uuid in a `uid` text field, unique per
-collection; PocketBase's own `id` is 15 characters and is never exposed.
+`pairing_codes`, plus `users` invite fields (`invite_code`, `invite_expires`).
+Each row keeps the app's uuid in a `uid` text field, unique per collection;
+PocketBase's own `id` is 15 characters and is never exposed.
 
-Created by `scripts/pocketbase-bootstrap.mjs`, which is idempotent.
+Created automatically by `backend/pocketbase/pb_migrations/` on first boot.
 
-## The calls the app makes
+## OpenPantry hook routes
+
+These live in `backend/pocketbase/hooks/main.pb.js`:
+
+```http
+GET    /api/openpantry/status
+       → 200 { initialized: boolean }
+
+POST   /api/openpantry/setup
+       { houseName, name, email, password }
+       → 200 { email, house_id }   (only while no users exist; else 409)
+
+POST   /api/openpantry/redeem
+       { code }
+       → 200 { house_id }          (code must be 6 chars, unexpired, unused)
+       → 400 { message }
+
+POST   /api/openpantry/claim
+       { code, password }
+       → 200 { email }             (invite link password setup)
+```
+
+`setup` and `redeem` are intentionally unauthenticated; setup is allowed only
+while the server has no users, and redeem's credential is the short-lived
+single-use code.
+
+## The collection calls the app makes
 
 ```http
 GET    /api/collections/houses/records?page=1&perPage=1
@@ -45,7 +69,9 @@ GET    /api/collections/inventory/records?filter=house_id="<uuid>"
 GET    /api/collections/houses/records?filter=uid="<uuid>"
 POST   /api/collections/inventory/records
 PATCH  /api/collections/inventory/records/<recordId>
-GET    /api/realtime            (SSE, for change events)
+POST   /api/collections/pairing_codes/records   (authenticated)
+POST   /api/openpantry/redeem                   (unauthenticated)
+GET    /api/realtime                            (SSE, for change events)
 ```
 
 Two gotchas, both found the hard way:
@@ -55,9 +81,18 @@ Two gotchas, both found the hard way:
 
 ## Pairing
 
-`pairing_codes` is the one collection readable without a session, because the
-joining phone redeems before it can sign in. Rows are `code` (6 characters),
-`house_id`, `expires_at`; they are deleted on first successful redemption.
+`pairing_codes` creation requires a session; list/view/update/delete are locked
+to superusers. Rows are `code` (6 characters), `house_id`, `expires_at`; the
+joining phone redeems through the hook and the row is deleted on success.
+
+## Web page
+
+`/` is served from `backend/pocketbase/web/index.html`:
+
+- empty server → first-run household setup
+- signed out → sign in (or invite link → set password)
+- signed in → household dashboard with read-only Pantry and Shopping list,
+  members, invite links, and joining-code QR
 
 ## Security
 

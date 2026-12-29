@@ -11,6 +11,8 @@ services:
       # Server-side hook: POST /api/openpantry/claim, so a member sets their own
       # password instead of receiving one.
       - ./hooks:/pb_hooks:ro
+      # Schema migrations auto-apply on boot; no manual collection import.
+      - ./pb_migrations:/pb_migrations:ro
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
       interval: 10s

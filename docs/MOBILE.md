@@ -7,10 +7,11 @@ errors.
 ## Why Expo Go does not work
 
 The app uses native modules Expo Go does not bundle: `expo-sqlite` (database),
-`expo-camera` (barcode scanning), `expo-image-picker` (item photos),
-`expo-haptics` (tap feedback), `expo-sharing` and `expo-file-system` (CSV
-export). You need a **development build** (`npx expo run:android` /
-`npx expo run:ios`) or an **EAS build**. Expo Go will fail at runtime.
+the local `openpantry-scanner` (ZXing barcode scanning) and `openpantry-apps`
+(grocery app hand-off), `expo-image-picker` (item photos), `expo-haptics` (tap
+feedback), `expo-sharing` and `expo-file-system` (CSV export). You need a
+**development build** (`npx expo run:android` / `npx expo run:ios`) or an
+**EAS build**. Expo Go will fail at runtime.
 
 ## Prerequisites
 
@@ -73,8 +74,10 @@ published.
 | `preview` | internal | release APK (`android.buildType: apk`) |
 | `production` | store | AAB, `autoIncrement` bumps the version code |
 
-**Local Gradle:** `cd android && ./gradlew assembleRelease`, output in
-`android/app/build/outputs/apk/release/`.
+**Local Gradle:** `cd android && ./gradlew assembleGithubRelease`, output in
+`android/app/build/outputs/apk/github/release/`. For the F-Droid flavor:
+`cd android && ./gradlew assembleFdroidRelease -PopenpantryFdroid=true
+-PreactNativeArchitectures=arm64-v8a,armeabi-v7a` (unsigned universal APK).
 
 ## Per-ABI splits
 

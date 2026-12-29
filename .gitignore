@@ -50,6 +50,9 @@ yarn-error.*
 # OpenCode local tooling
 .opencode/
 
+# Command Code local tooling (taste/preferences)
+.commandcode/
+
 # MCP config (contains local paths/secrets)
 .mcp.json
 
@@ -61,3 +64,6 @@ opencode.json
 
 # Backend dumps
 backups/
+
+# Local Expo module build artifacts
+modules/*/android/build/

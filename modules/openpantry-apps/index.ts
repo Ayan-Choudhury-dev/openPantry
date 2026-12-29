@@ -15,6 +15,7 @@ export interface LaunchableApp {
 const native = requireOptionalNativeModule('OpenPantryApps') as {
   getLaunchableApps(): Promise<LaunchableApp[]>;
   openApp(packageName: string): void;
+  isFdroidBuild?: () => boolean;
 } | null;
 
 export function appsSupported(): boolean {
@@ -28,4 +29,13 @@ export async function getLaunchableApps(): Promise<LaunchableApp[]> {
 
 export function openApp(packageName: string): void {
   native?.openApp(packageName);
+}
+
+/** True on the F-Droid flavor, where the app must not self-update. */
+export function isFdroidBuild(): boolean {
+  try {
+    return native?.isFdroidBuild?.() ?? false;
+  } catch {
+    return false;
+  }
 }

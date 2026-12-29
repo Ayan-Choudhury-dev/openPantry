@@ -15,13 +15,13 @@ fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/dist/release"
-APK_DIR="$ROOT/android/app/build/outputs/apk/release"
+APK_DIR="$ROOT/android/app/build/outputs/apk/github/release"
 mkdir -p "$OUT"
 
 REQUIRED=(libhermesvm.so libjsi.so libappmodules.so libworklets.so libreactnative.so)
 
 for abi in arm64-v8a armeabi-v7a; do
-  src="$APK_DIR/app-$abi-release.apk"
+  src="$APK_DIR/app-github-$abi-release.apk"
   if [[ ! -f "$src" ]]; then
     echo "missing $src" >&2
     exit 1

@@ -34,12 +34,11 @@ import { Text } from '@/components/ui/text';
 import { OverlayHost } from '@/components/OverlayHost';
 import { theme } from '@/constants/theme';
 import { useAppearance, useColors } from '@/lib/appearance';
-import { getServerConfig } from '@/lib/serverConfig';
-import { initSupabase } from '@/lib/supabase';
-import { initPocketBase, restorePocketBaseAuth, getPocketBase, pbSubscribe, pbUnsubscribe } from '@/lib/pocketbase';
+import { getServerConfig, saveServerToken } from '@/lib/serverConfig';
+import { initPocketBase, restorePocketBaseAuth, refreshPocketBaseAuth, getPocketBase, pbSubscribe, pbUnsubscribe } from '@/lib/pocketbase';
 import { useDevFlags } from '@/lib/devFlags';
 import { pullHouse } from '@/lib/sync';
-import { useUpdateFlow } from '@/lib/updates';
+import { updatesSupported, useUpdateFlow } from '@/lib/updates';
 import '@/global.css';
 
 export { ErrorBoundary } from 'expo-router';
@@ -96,26 +95,24 @@ export default function RootLayout() {
 
   // Restore the self-hosted server connection (if configured).
   useEffect(() => {
-    getServerConfig().then(cfg => {
+    getServerConfig().then(async cfg => {
       if (!cfg) return;
       useOpenPantryStore.setState({ serverConfigured: true });
-      if (cfg.backend === 'pocketbase') {
-        initPocketBase(cfg.url);
-        restorePocketBaseAuth(cfg.token ?? '');
-      } else {
-        initSupabase(cfg);
-      }
+      initPocketBase(cfg.url);
+      restorePocketBaseAuth(cfg.token);
+      const token = await refreshPocketBaseAuth();
+      if (token) await saveServerToken(token);
     });
   }, []);
 
   // Self-update check. Silent: the result lands in the Settings row and a toast,
   // never a modal on launch. Installing lives in the update sheet.
   useEffect(() => {
-    void useUpdateFlow.getState().check();
+    if (updatesSupported()) void useUpdateFlow.getState().check();
   }, []);
 
-  // PocketBase pushes changes; PostgREST cannot, so it keeps the foreground
-  // refresh below. Reloading the house is cheaper than patching rows here — the
+  // PocketBase pushes changes over SSE; the foreground refresh below is a
+  // safety net. Reloading the house is cheaper than patching rows here — the
   // store already turns a snapshot into state.
   const houseId = useOpenPantryStore(s => s.house?.id);
   const devRealtime = useDevFlags(s => s.realtime);
@@ -140,6 +137,8 @@ export default function RootLayout() {
     const refreshFromServer = async () => {
       const cfg = await getServerConfig();
       if (!cfg) return;
+      const token = await refreshPocketBaseAuth();
+      if (token) await saveServerToken(token);
       const s = useOpenPantryStore.getState();
       if (!s.house) return;
       await flushLocalSave();

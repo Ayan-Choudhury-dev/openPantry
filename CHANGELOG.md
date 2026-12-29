@@ -1,5 +1,59 @@
 # Changelog
 
+## 1.1.5
+
+- Self-hosted backend streamlined for one household per server: schema migrates
+  automatically, `http://<host>:8090/` offers first-run household setup, and the
+  household page now shows read-only Pantry and Shopping list with live updates.
+- Removed the legacy Supabase/PostgREST fallback; PocketBase is the only backend.
+  An old PostgREST config is ignored safely and Settings → Add member shows a
+  reconnect notice.
+- Onboarding is local-only; connecting a server now happens only in Settings →
+  Add member (PocketBase-only, no anon-key field).
+- Add member UX: when both the server and phone have stock, choose which
+  pantry wins; share joining codes as an `openpantry://join` deep link; connected
+  screen links to the household web page.
+- Barcode lookup now keeps high-resolution OpenFoodFacts images (and upgrades
+  old 100/200px thumbnails) so scanned product photos are no longer blurry.
+- F-Droid release prep: `fdroid` Android flavor drops `REQUEST_INSTALL_PACKAGES`
+  and disables the GitHub self-updater; the `github` flavor keeps both.
+- Barcode scanning now uses ZXing (Apache-2.0) through the local
+  `openpantry-scanner` module instead of `expo-camera`, removing Google ML Kit
+  and Play Services from the APK.
+- Removed `expo-notifications` (Firebase), `expo-auth-session` (Install
+  Referrer), and `expo-dev-client`; the update-ready notification was dropped
+  because the update sheet already shows progress.
+- Release builds allow cleartext HTTP so self-hosted PocketBase servers on a LAN
+  work from release builds.
+
+## 1.1.4
+
+- The item form is chips everywhere: category and location are tappable chip
+  rows with the guess pre-selected and an inline "+ New" chip for custom values.
+- The count entry, "Counted today" line and count sheet were removed — the
+  quantity steppers already do that job. Existing "counted" history still shows.
+
+## 1.1.3
+
+- Haptics follow the causal moment: sheet dismiss and spring-back tick with the
+  spring, destructive confirms use the heavier 20 ms effect, and silent
+  data-changing taps (suggestion adds, Add again) now tick.
+- Fixed the local Android app-picker module's layout so autolinking actually
+  includes it (`build.gradle`, sources under `src/main/java`).
+
+## 1.1.2
+
+- The share sheet offers the user's own grocery app: pick it once, then
+  "Copy & open <app>" copies the list and opens the app with the search box.
+  No hardcoded app list; Android `<queries>` added for launchable apps.
+- Developer menu can seed a to-buy list and open the hand-off sheet in one tap.
+
+## 1.1.1
+
+- The shopping list hands off in one tap: plain comma-separated names, Copy
+  list, and Share. CSV export moved out of the share sheet (Settings export
+  stays). Purchased rows gained "Add again"; removing one is long press.
+
 ## 1.1.0
 
 - The project is now openPantry. Same app, same features, new name: the Android

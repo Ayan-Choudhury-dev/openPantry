@@ -127,6 +127,27 @@
   </header>
   <p class="sub" id="tagline">The household that shares this pantry.</p>
 
+  <!-- First-run setup -->
+  <section id="setup" class="hidden">
+    <h2>Set up the pantry server</h2>
+    <div class="card pad">
+      <form id="setup-form">
+        <p class="meta" style="margin:0 0 4px">This server is empty. Create the one household it will hold.</p>
+        <label for="setup-house">Household name</label>
+        <input id="setup-house" type="text" autocomplete="organization" placeholder="Our pantry" required>
+        <label for="setup-name">Your name</label>
+        <input id="setup-name" type="text" autocomplete="name" placeholder="Ayan">
+        <label for="setup-email">Email</label>
+        <input id="setup-email" type="email" autocomplete="username" required>
+        <label for="setup-password">Password</label>
+        <input id="setup-password" type="password" autocomplete="new-password" minlength="8" required>
+        <div style="margin-top:18px"><button class="primary" type="submit" id="setup-button">Create household</button></div>
+        <p class="error" id="setup-error"></p>
+      </form>
+    </div>
+    <p class="foot">One server holds one household. No account leaves this machine.</p>
+  </section>
+
   <!-- Sign in -->
   <section id="signin" class="hidden">
     <h2>Sign in</h2>
@@ -178,6 +199,13 @@
     <h2>Household</h2>
     <div class="card" id="household"></div>
 
+    <h2>Pantry</h2>
+    <input id="pantry-search" type="search" placeholder="Search items…" autocomplete="off" style="margin-bottom:10px">
+    <div class="card" id="pantry"></div>
+
+    <h2>Shopping list</h2>
+    <div class="card" id="shopping-list"></div>
+
     <h2>Members</h2>
     <div class="card" id="members"></div>
     <div style="margin-top:12px"><button id="add-toggle">Add a member</button></div>
@@ -186,7 +214,7 @@
       <form class="pad">
         <label for="new-email">Email</label>
         <input id="new-email" type="email" autocomplete="off" required>
-        <p class="meta" style="margin:8px 0 0">openPantry makes a one-time passphrase. Give it to them; they set their own password on the phone.</p>
+        <p class="meta" style="margin:8px 0 0">openPantry makes a one-time passphrase. Send them the invite link; they set their own password on this page.</p>
         <div style="margin-top:18px;display:flex;gap:8px">
           <button class="primary" type="submit">Create account</button>
           <button type="button" id="add-cancel">Cancel</button>
@@ -205,7 +233,7 @@
           <span class="code" id="add-code" style="font-size:20px;letter-spacing:.18em"></span>
           <button class="quiet" id="copy-invite">Copy</button>
         </div>
-        <p class="meta" style="margin:10px 0 0">Valid 24 hours, one use. They can also type it in the app: Settings → Add member → I have a code.</p>
+        <p class="meta" style="margin:10px 0 0">Valid 24 hours, one use. Send this link; they choose their own password here.</p>
       </div>
     </div>
 
@@ -280,6 +308,42 @@ async function copy(text, label) {
 
 let codeExpiryTimer;
 
+/* ── First-run setup ─────────────────────────────────────────────────────── */
+el('setup-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = el('setup-button');
+  el('setup-error').textContent = '';
+  const houseName = el('setup-house').value.trim();
+  const name = el('setup-name').value.trim();
+  const email = el('setup-email').value.trim().toLowerCase();
+  const password = el('setup-password').value;
+
+  button.disabled = true;
+  button.textContent = 'Creating…';
+  try {
+    const res = await fetch('/api/openpantry/setup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ houseName, name, email, password }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      el('setup-error').textContent = body.message || 'Could not create the household.';
+      return;
+    }
+    await pb.collection('users').authWithPassword(email, password);
+    el('setup-password').value = '';
+    show('setup', false);
+    toast('Household created');
+    await render();
+  } catch {
+    el('setup-error').textContent = 'Could not reach the server. Try again.';
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Create household';
+  }
+});
+
 /* ── Sign in ─────────────────────────────────────────────────────────────── */
 el('signin-form').addEventListener('submit', async event => {
   event.preventDefault();
@@ -288,7 +352,7 @@ el('signin-form').addEventListener('submit', async event => {
   button.disabled = true;
   button.textContent = 'Signing in…';
   try {
-    await pb.collection('users').authWithPassword(el('email').value.trim(), el('password').value);
+    await pb.collection('users').authWithPassword(el('email').value.trim().toLowerCase(), el('password').value);
     el('password').value = '';
     show('signin', false);
     await render();
@@ -301,6 +365,7 @@ el('signin-form').addEventListener('submit', async event => {
 });
 
 el('signout').addEventListener('click', () => {
+  stopLive();
   pb.authStore.clear();
   location.reload();
 });
@@ -315,12 +380,12 @@ el('add-cancel').addEventListener('click', () => { show('add-form', false); el('
 el('add-form').querySelector('form').addEventListener('submit', async event => {
   event.preventDefault();
   el('add-error').textContent = '';
-  const email = el('new-email').value.trim();
+  const email = el('new-email').value.trim().toLowerCase();
   // A password nobody is told: the account is opened by claiming the code.
   const password = makePassphrase() + '-' + makeCode();
   try {
     const created = await pb.collection('users').create({
-      email, password, passwordConfirm: password, emailVisibility: true, verified: true,
+      email, password, passwordConfirm: password, emailVisibility: true,
     });
     const code = makeCode();
     await pb.collection('users').update(created.id, {
@@ -395,21 +460,101 @@ el('copy-invite').addEventListener('click', () => copy(el('add-code').textConten
 el('copy-code').addEventListener('click', () => copy(el('code').textContent, 'Code'));
 el('copy-address').addEventListener('click', () => copy(window.location.origin, 'Address'));
 
+/* ── Read-only stock lists ───────────────────────────────────────────────── */
+let pantryItems = [];
+let liveReady = false;
+let liveUnsubs = [];
+
+function renderPantry(items) {
+  pantryItems = items;
+  const q = el('pantry-search').value.trim().toLowerCase();
+  if (!items.length) {
+    el('pantry').innerHTML = '<div class="row"><div class="grow"><div class="meta">No items yet. Upload a pantry from a phone.</div></div></div>';
+    return;
+  }
+  const filtered = items.filter(item => {
+    if (!q) return true;
+    return [item.name, item.category, item.location]
+      .some(value => String(value ?? '').toLowerCase().includes(q));
+  });
+  if (!filtered.length) {
+    el('pantry').innerHTML = `<div class="row"><div class="grow"><div class="meta">No items match “${esc(el('pantry-search').value.trim())}”.</div></div></div>`;
+    return;
+  }
+  el('pantry').innerHTML = filtered.map(item => `
+    <div class="row">
+      <div class="grow">
+        <div class="name">${esc(item.name)}</div>
+        <div class="meta">${esc(item.category || 'Other')}${item.location ? ` · ${esc(item.location)}` : ''}</div>
+      </div>
+      <span class="tag">${esc(item.qty ?? 0)}</span>
+    </div>`).join('');
+}
+
+function renderShopping(items) {
+  if (!items.length) {
+    el('shopping-list').innerHTML = '<div class="row"><div class="grow"><div class="meta">Shopping list is empty.</div></div></div>';
+    return;
+  }
+  const toBuy = items.filter(item => item.status !== 'purchased');
+  const purchased = items.filter(item => item.status === 'purchased');
+  const row = (item, done) => `
+    <div class="row">
+      <div class="grow">
+        <div class="name">${esc(item.name)}</div>
+        <div class="meta">${done ? 'Purchased' : 'To buy'}</div>
+      </div>
+      <span class="tag">${esc(item.target_qty ?? 1)}</span>
+    </div>`;
+  const parts = [];
+  if (toBuy.length) parts.push('<div class="row"><div class="grow"><div class="meta">To buy</div></div></div>', ...toBuy.map(item => row(item, false)));
+  if (purchased.length) parts.push('<div class="row"><div class="grow"><div class="meta">Purchased</div></div></div>', ...purchased.map(item => row(item, true)));
+  el('shopping-list').innerHTML = parts.join('');
+}
+
+function startLive() {
+  if (liveReady) return;
+  liveReady = true;
+  for (const name of ['inventory', 'shopping_list']) {
+    try {
+      Promise.resolve(pb.collection(name).subscribe('*', () => { void render({ silent: true }); }))
+        .then(unsub => {
+          if (typeof unsub === 'function') {
+            if (liveReady) liveUnsubs.push(unsub);
+            else unsub();
+          }
+        })
+        .catch(() => { /* live updates are best-effort */ });
+    } catch { /* live updates are best-effort */ }
+  }
+}
+
+function stopLive() {
+  liveReady = false;
+  liveUnsubs.forEach(fn => { try { fn(); } catch { /* ignore */ } });
+  liveUnsubs = [];
+}
+
 /* ── Render ──────────────────────────────────────────────────────────────── */
-async function render() {
-  show('signin', false);
-  show('app', false);
-  show('loading');
+async function render(options = {}) {
+  const silent = !!options.silent;
+  if (!silent) {
+    show('signin', false);
+    show('app', false);
+    show('loading');
+  }
   el('who').textContent = pb.authStore.record?.email ?? '';
 
   let houses = { items: [] };
   let members = [];
   let inventory = [];
+  let shopping = [];
   try {
-    [houses, members, inventory] = await Promise.all([
+    [houses, members, inventory, shopping] = await Promise.all([
       pb.collection('houses').getList(1, 1),
       pb.collection('users').getFullList({ sort: 'created' }),
       pb.collection('inventory').getFullList(),
+      pb.collection('shopping_list').getFullList(),
     ]);
   } catch {
     /* empty server or rules: fall through with what we have */
@@ -423,7 +568,7 @@ async function render() {
 
   el('household').innerHTML = house
     ? `<div class="row"><div class="grow"><div class="name">${esc(house.name)}</div>
-         <div class="meta">${inventory.length} items · created ${fmtDate(house.created)}</div></div></div>
+         <div class="meta">${inventory.length} items</div></div></div>
        <div class="row"><div class="grow"><div class="meta">Anyone signed in on this server sees this pantry.</div></div></div>`
     : `<div class="row"><div class="grow"><div class="meta">Upload a pantry from a phone: Settings → Add member → I run the server.</div></div></div>`;
 
@@ -440,6 +585,9 @@ async function render() {
       </div>`).join('')
     : '<div class="row"><div class="grow"><div class="meta">No accounts yet. Add the first one below.</div></div></div>';
 
+  renderPantry(inventory);
+  renderShopping(shopping);
+
   el('members').querySelectorAll('[data-remove]').forEach(button => {
     button.addEventListener('click', () => askRemove(button, members));
   });
@@ -447,6 +595,7 @@ async function render() {
   show('loading', false);
   show('app');
   show('signout');
+  startLive();
 }
 
 /** Inline confirmation instead of a browser dialog. */
@@ -503,7 +652,7 @@ el('claim-form').addEventListener('submit', async event => {
       el('claim-error').textContent = body.message || 'That did not work. Ask for a new link.';
       return;
     }
-    await pb.collection('users').authWithPassword(body.email, password);
+    await pb.collection('users').authWithPassword(String(body.email || '').toLowerCase(), password);
     history.replaceState({}, '', '/');
     show('claim', false);
     toast('Welcome to the household');
@@ -518,16 +667,36 @@ el('claim-form').addEventListener('submit', async event => {
 
 /* ── Boot ────────────────────────────────────────────────────────────────── */
 el('foot').textContent = `openPantry · ${window.location.host}`;
+el('pantry-search').addEventListener('input', () => renderPantry(pantryItems));
 
 const invite = new URLSearchParams(window.location.search).get('invite') || '';
-if (invite) {
-  show('claim');
-  el('claim-password').focus();
-} else if (pb.authStore.isValid) {
-  render();
-} else {
+
+async function boot() {
+  if (invite) {
+    show('claim');
+    el('claim-password').focus();
+    return;
+  }
+  if (pb.authStore.isValid) {
+    await render();
+    return;
+  }
+  try {
+    const res = await fetch('/api/openpantry/status');
+    const body = await res.json().catch(() => ({}));
+    if (res.ok && body.initialized === false) {
+      el('tagline').textContent = 'Set up the pantry server.';
+      show('setup');
+      el('setup-house').focus();
+      return;
+    }
+  } catch {
+    /* fall through to sign-in */
+  }
   show('signin');
 }
+
+boot();
 </script>
 </body>
 </html>

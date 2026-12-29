@@ -1,4 +1,5 @@
 import { categorize, type HouseCategory } from './categorize';
+import { pickOpenFoodFactsImage } from './productImage';
 
 export type ProductLookup = {
   barcode: string;
@@ -61,7 +62,7 @@ export async function lookupProduct(barcode: string): Promise<ProductLookup | nu
       name,
       brand,
       category: categorize({ name, brand, categories: p.categories }),
-      imageUrl: p.image_front_small_url || p.image_url || undefined,
+      imageUrl: pickOpenFoodFactsImage(p),
       source: 'openfoodfacts',
     };
   }

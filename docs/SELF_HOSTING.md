@@ -1,18 +1,14 @@
 # Self-hosting the openPantry backend
 
-openPantry is local-first: the app works with no server. Run this backend only if you
-want a pantry shared across devices.
+openPantry is local-first: the app works with no server. Run this backend only if
+you want several phones to share one pantry.
 
-The backend is **PocketBase**: one container, SQLite in a volume, an admin UI at
-`/_/`, and realtime so two phones see each other's changes.
+The backend is **PocketBase**: one container, SQLite in a volume, realtime
+updates, and one household per server. Schema migrations ship in the repo and
+apply on first boot; there is nothing to import by hand and no superuser setup
+required.
 
-## Which backend
-
-PocketBase is the only one this repo ships. The Postgres + PostgREST bundle that
-came before it is gone; if you still run it, its compose file is in git at
-`v1.0.13`, and its containers keep running until you stop them.
-
-## PocketBase in four commands
+## Quick start (one command)
 
 ```bash
 cd backend/pocketbase
@@ -20,43 +16,60 @@ cp .env.example .env
 docker compose up -d          # http://<host>:8090
 ```
 
-That is the whole install. Two things remain, both in the browser:
+Open `http://<host>:8090/` in a browser. On an empty server you see
+**Set up the pantry server**:
 
-1. Open `http://<host>:8090/_/`. PocketBase asks you to create its superuser —
-   that is the admin password, not a household one.
-2. Settings → **Import collections**, and drop in
-   `backend/pocketbase/collections.json`. That creates the six tables, their
-   rules, and the invite fields.
+1. Enter household name, your name, email, password.
+2. Press **Create household**. The first account and the household are created
+   and you land on the household page.
 
-Then open `http://<host>:8090/` and use **Add a member** to create the first
-household account. Send that link to the people you live with; they choose their
-own passwords.
+There is no collection import step. `backend/pocketbase/pb_migrations/` is the
+schema and `backend/pocketbase/hooks/` provides the setup/redeem/claim routes.
+The PocketBase admin panel at `/_/` still exists for recovery and backups, but
+normal setup never opens it.
 
-No Node, no CLI, nothing to run from another machine. `collections.json` is
-generated from a working server, so it always matches the app.
+## What the household page shows
+
+- **Household** — name, item count, created date.
+- **Pantry** — read-only list of items with category, location and quantity, with
+  search. Empty state until a phone uploads a pantry.
+- **Shopping list** — read-only `To buy` / `Purchased` lists. Empty state when
+  there are no entries.
+- **Members** — accounts on this server; remove with inline confirmation.
+- **Add a member** — creates an invite link/code (valid 24h, one use); the person
+  sets their own password on the web page.
+- **Add someone to a phone** — mints a 6-character joining code + QR (valid
+  10 min, one use) for the app's **Settings → Add member → I have a code**.
+
+The lists update live while the page is open via PocketBase realtime. The web
+page is read-only for pantry data; phones own edits.
 
 ## Point the app at it
 
-In openPantry: **Settings → Add member**
+1. Finish local onboarding in openPantry (no server needed).
+2. **Settings → Add member → I run the server**.
+3. Enter the server address, e.g. `192.168.1.20:8090`, sign in with the account
+   you created on the web page.
+4. If the household on the server is empty and this phone already has items,
+   the phone uploads its pantry into that household. If the server already has
+   items, the server pantry loads onto the phone.
 
-- URL: `http://<host>:8000`
-- Anon key: any non-empty string (e.g. `openpantry`)
-
-**Test connection → Save & connect.** The app pushes changes as you make them;
-**Restore from server** pulls a pantry back onto a new device.
+A second phone joins with **I have a code** using the code from the household
+page. PocketBase requires an account on this server; there is no shared anon
+key.
 
 ## LAN only
 
-That's the default and the safest. Use the host's LAN IP (not `localhost`), e.g.
-`http://192.168.1.20:8000`, and keep port `8000` on your private network.
+Default and safest. Use the host's LAN IP (not `localhost`), e.g.
+`http://192.168.1.20:8090`, and keep port `8090` on your private network.
 
-## HTTPS on a domain (recommended if the phone is not always on your LAN)
+## HTTPS on a domain (recommended off-LAN)
 
 Put a TLS-terminating proxy in front. With [Caddy](https://caddyserver.com):
 
 ```
 openpantry.example.com {
-    reverse_proxy localhost:8000
+    reverse_proxy localhost:8090
 }
 ```
 
@@ -65,16 +78,17 @@ Then set the app's URL to `https://openpantry.example.com`.
 ## Cloudflare Tunnel (no port forwarding)
 
 ```bash
-cloudflared tunnel --url http://localhost:8000
+cloudflared tunnel --url http://localhost:8090
 ```
 
 Use the `https://…trycloudflare.com` URL in the app. For a stable hostname,
-create a named tunnel and route `openpantry.example.com` to `http://localhost:8000`.
+create a named tunnel and route `openpantry.example.com` to
+`http://localhost:8090`.
 
 ## Tailscale (private, no public exposure)
 
 Install Tailscale on the server and the phone, then use the server's Tailscale
-IP: `http://100.x.y.z:8000`. Nothing is exposed to the internet.
+IP: `http://100.x.y.z:8090`. Nothing is exposed to the internet.
 
 ## Data and backups
 
@@ -89,13 +103,15 @@ docker run --rm \
 ```
 
 Restore by extracting back into the volume with the container stopped. The
-admin UI also has Settings → Backups, which writes into `pb_data/backups`.
+admin UI (`/_/`) also has Settings → Backups, which writes into
+`pb_data/backups`.
 
-Reset (wipes everything): `docker compose down -v`
+Reset (wipes everything, including accounts): `docker compose down -v`
 
 ## Upgrades
 
-The image is pinned in `backend/pocketbase/docker-compose.yml`.
+The image is pinned in `backend/pocketbase/docker-compose.yml`. Committed
+migrations run automatically on boot.
 
 ```bash
 cd backend/pocketbase
@@ -111,16 +127,24 @@ downgrade path.
 - Accounts are PocketBase users on your server; there is no account with us.
 - TLS matters: without it the session token travels in clear text. Use the HTTPS
   or Tunnel sections above before exposing this beyond the LAN.
-- Collection rules allow any authenticated user on that server to read and write
-  the household's rows. That is the single-household model, not a multi-tenant
-  service.
+- One server = one household. Any authenticated account on that server can read
+  and write the household's rows. Do not share one server between unrelated
+  households.
+- `pairing_codes` cannot be listed, viewed, updated, or deleted by normal users;
+  redemption goes through `POST /api/openpantry/redeem` and burns the code on
+  success.
+- The first-run setup route is only accepted while the server has no users.
 
 ## Ports
 
 | Service | Container | Host |
 |---|---|---|
-| PocketBase (API + admin UI) | 8090 | `${PORT:-8090}` |
+| PocketBase (API + admin UI + household page) | 8090 | `${PORT:-8090}` |
 
-The Postgres bundle that used to live in `backend/` is gone from this repo. If
-you still run it, its compose file is in your git history at `v1.0.13` and its
-containers keep running until you `docker compose down` in that directory.
+## Legacy PostgREST servers
+
+The Postgres + PostgREST bundle was removed from the repo at v1.0.14 and the app
+no longer supports it. A phone with an old PostgREST config stays on its local
+pantry and shows a notice in **Settings → Add member**; reconnect it to a
+PocketBase server to resume sharing. The old compose file remains in git at
+`v1.0.13`.

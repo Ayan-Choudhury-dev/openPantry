@@ -1,0 +1,5 @@
+{
+  "name": "openpantry-scanner",
+  "version": "1.0.0",
+  "description": "FOSS barcode scanner view backed by ZXing for openPantry"
+}

@@ -62,5 +62,20 @@ class OpenPantryAppsModule : Module() {
       }
       return@Function
     }
+
+    /**
+     * True when this APK was built from the `fdroid` flavor (not the GitHub
+     * release flavor). F-Droid builds must not self-update, so the update
+     * checker is disabled at runtime on those builds.
+     */
+    Function("isFdroidBuild") {
+      val context = appContext.reactContext
+      if (context == null) {
+        false
+      } else {
+        val id = context.resources.getIdentifier("openpantry_fdroid", "bool", context.packageName)
+        id != 0 && context.resources.getBoolean(id)
+      }
+    }
   }
 }

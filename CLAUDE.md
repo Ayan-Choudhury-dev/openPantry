@@ -26,9 +26,12 @@ scripts/preflight.sh        # full release gate: types, tests, real Metro bundle
 Makefile shortcuts: `make install | android | typecheck | test | backend-up |
 backend-down | backend-logs`.
 
-Native modules (`expo-sqlite`, `expo-camera`, `expo-haptics`, `expo-image-picker`,
-`expo-notifications`) require a dev-client rebuild after dependency changes; JS-only
-changes reload over Metro (`--clear` if styles behave oddly).
+Native modules (`expo-sqlite`, `expo-haptics`, `expo-image-picker`, and the
+local modules under `modules/`: `openpantry-apps`, `openpantry-scanner`) require
+a native rebuild after dependency changes; JS-only changes reload over Metro
+(`--clear` if styles behave oddly). Barcode scanning uses ZXing via
+`modules/openpantry-scanner` — do not reintroduce `expo-camera`, which pulls
+Google Play Services / ML Kit and fails F-Droid's scanner.
 
 ## Architecture
 
@@ -50,12 +53,12 @@ Write path: an action mutates memory, a subscription at the bottom of
 delete every row for the house, reinsert — not a delta. `localLoadHouse` refuses a
 snapshot whose id does not match `meta.last_house_id`.
 
-Sync: two backends behind `lib/sync.ts`. `lib/pocketbase.ts` (current, one Docker
-container, real SSE) wins when its client exists; `lib/supabase.ts` (PostgREST,
-legacy) is the fallback. Config lives in the SQLite `meta` table
-(`lib/serverConfig.ts`), so no config means no client and no network. Conflict
-model is last-write-wins per row; deletions are not propagated; a failed push only
-sets `syncError`. Do not assume multi-device consistency.
+Sync: PocketBase only behind `lib/sync.ts` + `lib/pocketbase.ts` (one Docker
+container, real SSE, one household per server). Config lives in the SQLite
+`meta` table (`lib/serverConfig.ts`), so no config means no client and no
+network; a legacy PostgREST config is ignored. Conflict model is
+last-write-wins per row; deletions are not propagated; a failed push only sets
+`syncError`. Do not assume multi-device consistency.
 
 Local schema (`lib/db/schema.ts`, `SCHEMA_VERSION = 1`): `profile`, `house`,
 `inventory`, `shopping_list`, `consumption_logs`, `house_options`, `meta`. Every
@@ -74,9 +77,11 @@ build inline style objects; `className` + NativeWind is the exception. Feature
 flags live in `constants/config.ts` (`FEATURES.restockSuggestions`,
 `FEATURES.household` — household is off for solo v1).
 
-Backend (`backend/pocketbase/`) is optional: Docker + PocketBase, collections
-bootstrapped by `scripts/pocketbase-bootstrap.mjs`; the old Postgres bundle was
-removed at v1.0.14 and only exists in git history.
+Backend (`backend/pocketbase/`) is optional: Docker + PocketBase; schema
+auto-applies from `backend/pocketbase/pb_migrations/`, setup/redeem/claim hooks
+live in `backend/pocketbase/hooks/main.pb.js`, and the web page serves first-run
+setup plus a read-only household dashboard. The old Postgres bundle was removed
+at v1.0.14 and only exists in git history.
 
 ## Repo-specific rules
 

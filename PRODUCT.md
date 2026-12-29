@@ -39,7 +39,7 @@ openPantry requires neither.
 - Consumption history and restock predictions.
 - CSV import and export.
 - Local SQLite is the source of truth; the app runs with no backend.
-- Optional self-hosted Supabase backend for cross-device sync.
+- Optional self-hosted PocketBase backend for cross-device sync.
 - Android app built with Expo / React Native; Apache-2.0, FOSS.
 
 ## Brand Commitments

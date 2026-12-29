@@ -20,7 +20,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 TAG="v$VERSION"
 DIST="$REPO_ROOT/dist/release"
-APK_DIR="android/app/build/outputs/apk/release"
+APK_DIR="android/app/build/outputs/apk/github/release"
 ABIS=(arm64-v8a armeabi-v7a)
 CURRENT_VERSION="$(node -p "require('./app.json').expo.version")"
 
@@ -57,13 +57,6 @@ run node -e '
   fs.writeFileSync("app.json", JSON.stringify(json, null, 2) + "\n");
 ' "$VERSION"
 
-# ── Checks ───────────────────────────────────────────────────────────────────
-# One gate for everything that must be true before a tag: types, tests, a real
-# bundle, and the screen-wiring check that catches "state changed, nothing
-# rendered". A tag publishes to users, so this runs before it, not after.
-step "Preflight"
-run bash scripts/preflight.sh
-
 # ── Native project ───────────────────────────────────────────────────────────
 if [[ ! -d android ]]; then
   step "android/ missing; generating it"
@@ -84,6 +77,34 @@ if [[ -f android/app/build.gradle ]]; then
   ' "$VERSION"
 fi
 
+# Keep the F-Droid metadata in lockstep with app.json + build.gradle. The
+# preflight check below refuses a release when these drift.
+if [[ -f metadata/io.github.ayanchoudhurydev.openpantry.yml ]]; then
+  step "Updating F-Droid metadata for v$VERSION"
+  run node -e '
+    const fs = require("fs");
+    const file = "metadata/io.github.ayanchoudhurydev.openpantry.yml";
+    let src = fs.readFileSync(file, "utf8");
+    const gradle = fs.readFileSync("android/app/build.gradle", "utf8");
+    const code = gradle.match(/versionCode\s+(\d+)/)[1];
+    const version = process.argv[1];
+    src = src.replace(/^(\s*- versionName:\s*)\S+/m, `$1${version}`);
+    src = src.replace(/^(\s*versionCode:\s*)\d+/m, `$1${code}`);
+    src = src.replace(/^(\s*commit:\s*)\S+/m, `$1v${version}`);
+    src = src.replace(/^CurrentVersion:\s*\S+/m, `CurrentVersion: ${version}`);
+    src = src.replace(/^CurrentVersionCode:\s*\d+/m, `CurrentVersionCode: ${code}`);
+    fs.writeFileSync(file, src);
+    console.log(`metadata: v${version} (${code})`);
+  ' "$VERSION"
+fi
+
+# ── Checks ───────────────────────────────────────────────────────────────────
+# One gate for everything that must be true before a tag: types, tests, a real
+# bundle, screen wiring, and F-Droid metadata matching the bumped versions.
+# A tag publishes to users, so this runs before it, not after.
+step "Preflight"
+run bash scripts/preflight.sh
+
 # ── Build ────────────────────────────────────────────────────────────────────
 # SKIP_BUILD=1 tags the release and lets GitHub Actions build it, so the laptop
 # is not pinned for six minutes. CI runs scripts/verify-apks.sh and attaches the
@@ -96,16 +117,15 @@ else
 # is how 1.0.4 shipped an arm64 APK with no libworklets.so).
 # Signing still uses the debug keystore; see ROADMAP "Release keystore".
 step "Building release APKs (arm64-v8a, armeabi-v7a)"
-( cd android && run ./gradlew clean assembleRelease \
+( cd android && run ./gradlew clean assembleGithubRelease \
   -PreactNativeArchitectures=arm64-v8a,armeabi-v7a )
 
 step "Collecting APKs into dist/release"
 run mkdir -p "$DIST"
-# Expo's template emits `app-<abi>-release.apk` when splits are on, and a single
-# `app-release.apk` when they are not. Accept either.
+# The github flavor emits `app-github-<abi>-release.apk` when splits are on.
 for abi in "${ABIS[@]}"; do
   src=""
-  for candidate in "$APK_DIR/app-$abi-release.apk" "$APK_DIR/app-release.apk"; do
+  for candidate in "$APK_DIR/app-github-$abi-release.apk" "$APK_DIR/app-github-universal-release.apk"; do
     if [[ -f "$candidate" ]]; then src="$candidate"; break; fi
   done
   [[ -n "$src" ]] || die "no release APK found in $APK_DIR for $abi"

@@ -68,6 +68,12 @@ react {
  */
 def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBuilds') ?: false).toBoolean()
 
+// F-Droid builds must be a single unsigned universal APK with no self-updater.
+// The fdroid flavor drops REQUEST_INSTALL_PACKAGES and disables the GitHub
+// update checker at runtime; build with -PopenpantryFdroid=true so the output
+// is unsigned and not split by ABI (F-Droid re-signs it).
+def fdroidBuild = (findProperty('openpantryFdroid') ?: 'false').toBoolean()
+
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
  *
@@ -92,10 +98,23 @@ android {
         applicationId 'io.github.ayanchoudhurydev.openpantry'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 24
-        versionName "1.1.4"
+        versionCode 25
+        versionName "1.1.5"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
+    }
+    flavorDimensions += "distribution"
+    productFlavors {
+        github {
+            dimension "distribution"
+            resValue "bool", "openpantry_fdroid", "false"
+            buildConfigField "boolean", "FDROID_BUILD", "false"
+        }
+        fdroid {
+            dimension "distribution"
+            resValue "bool", "openpantry_fdroid", "true"
+            buildConfigField "boolean", "FDROID_BUILD", "true"
+        }
     }
     signingConfigs {
         debug {
@@ -107,7 +126,7 @@ android {
     }
     splits {
         abi {
-            enable true
+            enable !fdroidBuild
             reset()
             // Real phones only — drop the x86/x86_64 emulator ABIs.
             include 'armeabi-v7a', 'arm64-v8a'
@@ -121,7 +140,10 @@ android {
         release {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // F-Droid signs the unsigned APK itself; do not attach our debug key.
+            if (!fdroidBuild) {
+                signingConfig signingConfigs.debug
+            }
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds

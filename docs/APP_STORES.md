@@ -8,9 +8,9 @@ one needs and what is still missing.
 
 | Channel | Artifact | Version control | Status |
 |---|---|---|---|
-| GitHub releases (direct APK) | `openpantry-<version>-arm64-v8a.apk`, `openpantry-<version>-armeabi-v7a.apk` | `app.json` `version` + `versionCode` in `android/app/build.gradle` | **Live** — v1.0.0 through v1.0.13, built by GitHub Actions |
+| GitHub releases (direct APK) | `openpantry-<version>-arm64-v8a.apk`, `openpantry-<version>-armeabi-v7a.apk` | `app.json` `version` + `versionCode` in `android/app/build.gradle` | **Live** — built by GitHub Actions |
 | Google Play | `.aab` from the `production` EAS profile | Play version code (Play Console) | **Not started** — no release keystore, no listing |
-| F-Droid | source build from a tagged commit | `versionName` / `versionCode` in the metadata file | **Recipe drafted** — `metadata/*.yml` has a `Builds:` entry for v1.0.13, untested on their buildserver |
+| F-Droid | source build from a tagged commit | `versionName` / `versionCode` in the metadata file | **Recipe ready** — `metadata/*.yml` has a `Builds:` entry for v1.1.5 (versionCode 25), untested on their buildserver |
 
 
 ## 1. Direct APK (current channel)
@@ -25,11 +25,12 @@ How it works today:
    release tagged `v<version>`.
 4. On launch the app fetches
    `https://api.github.com/repos/Ayan-Choudhury-dev/openPantry/releases/latest` and
-   compares `tag_name` to `app.json`'s version (`lib/updates.ts`). Newer → a
-   dialog with a **Download** button that opens the release page.
+   compares `tag_name` to `app.json`'s version (`lib/updates.ts`). Newer → the
+   Updates sheet downloads the APK and hands it to Android's installer.
 
-**Missing:** an in-app installer. The user downloads the APK and installs it
-manually over the existing app. `REQUEST_INSTALL_PACKAGES` is not declared.
+The GitHub flavor (`assembleGithubRelease`) declares
+`REQUEST_INSTALL_PACKAGES` and includes the in-app installer; the `fdroid`
+flavor drops both the permission and the updater.
 
 **Known limitation:** release builds are signed with the committed
 `android/app/debug.keystore` (`signingConfig signingConfigs.debug` in the
@@ -82,32 +83,51 @@ in `android/app/build.gradle` does not block this channel. It does mean a user
 cannot move between the GitHub APK and the F-Droid build without uninstalling —
 different signing keys, same package name.
 
-The recipe is drafted in `metadata/io.github.ayanchoudhurydev.openpantry.yml` for
-v1.0.13 and has **not** been run on their buildserver:
+The Android build has two `distribution` flavors:
+
+| Flavor | `REQUEST_INSTALL_PACKAGES` | Updater | Output |
+|---|---|---|---|
+| `github` | yes | GitHub Releases self-updater | per-ABI split APKs (`assembleGithubRelease`) |
+| `fdroid` | no | disabled (`lib/updates.ts` checks the flavor flag) | unsigned universal APK (`assembleFdroidRelease -PopenpantryFdroid=true`) |
+
+F-Droid's recipe (`metadata/io.github.ayanchoudhurydev.openpantry.yml`) for
+v1.1.5 / versionCode 25:
 
 ```
-subdir      android/app     android/ is committed, so no expo prebuild
-init        npm ci          lockfile is against Node 22
-srclibs     nodejs@22
-sudo        openjdk-17-jdk-headless
-gradle      yes             assembleRelease also produces the JS bundle
-ndk         r27c
-output      app/build/outputs/apk/release/app-release.apk
-auto-update Version + Tags, so a new tag is a new release
+subdir      android/app      android/ is committed, so no expo prebuild
+sudo        forky nodejs/npm + openjdk-17-jdk-headless
+init        cd ../.. && npm ci
+gradle      fdroid           assembleFdroidRelease
+gradleprops openpantryFdroid=true, reactNativeArchitectures=arm64-v8a,armeabi-v7a
+ndk         27.1.12297006
+output      build/outputs/apk/fdroid/release/app-fdroid-release-unsigned.apk
+auto-update Version + Tags + UpdateCheckData (reads versionCode/versionName from build.gradle)
 ```
 
-Known risks, in the order they usually bite:
+Proprietary dependencies were removed so the build passes F-Droid's scanner:
 
-1. **NDK version** — Expo SDK 58 expects a specific r-version; `ndk:` is the knob.
-2. **`npm ci` offline** — the buildserver has no network; every dependency must
-   install from the local cache.
-3. **Gradle plugin downloads** — same constraint; relies on their plugin cache
-   carrying AGP 8.x and the Expo modules.
-4. **Proprietary bits** — there are none: no Play Services, no Firebase, no
-   Crashlytics. `expo-notifications` uses the OS scheduler locally.
+- **No Firebase / expo-notifications** — the update-ready notification was
+  dropped; the update sheet already owns the update UX.
+- **No Google ML Kit / Play Services / expo-camera** — barcode scanning uses the
+  local `modules/openpantry-scanner` module backed by ZXing Android Embedded
+  (Apache-2.0).
+- **No Install Referrer** — `expo-auth-session` / `expo-dev-client` were removed.
+- `scanignore` covers the 8 React Native/Expo Gradle files with local Maven URLs
+  and the prebuilt Linux Hermes compiler; `scandelete` clears binaries under
+  `node_modules` and the extensionless clipboard PNGs under `Design/`.
 
-Expect `scanner`/`scanignore` entries for the prebuilt `.aar`s under `android/`,
-and two or three iterations before the recipe is accepted.
+Known risks on the F-Droid buildserver:
+
+1. **System Gradle version** — F-Droid invokes its system `gradle` from
+   `subdir`; the project wrapper is Gradle 9.4.1.
+2. **JDK/toolchain mismatch** — `@react-native/gradle-plugin` pins jvmToolchain
+   17; if the buildserver defaults to JDK 21, an `init`/`prebuild` patch may be
+   needed (same as other Expo recipes).
+3. **npm ci network** — `init` runs before network is disabled.
+
+The changelog for F-Droid/fastlane lives at
+`fastlane/metadata/android/en-US/changelogs/25.txt`; bump it alongside the
+version code.
 
 ## 4. iOS
 
@@ -120,7 +140,10 @@ signing profile, App Store Connect metadata, and a privacy manifest
 ## Checklist before the next release
 
 - [ ] Bump `app.json` `version`, `versionName`, and `versionCode` together
-- [ ] `npm run typecheck` and `npm test` pass
+      (`scripts/release.sh` also updates `metadata/*.yml`)
+- [ ] Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
+- [ ] `npm run typecheck` and `npm test` pass (`scripts/preflight.sh` checks
+      F-Droid metadata matches app.json/build.gradle)
 - [ ] Build both ABI splits, rename to `openpantry-<version>-<abi>.apk`
 - [ ] Smoke-test on a physical arm64 device and a 32-bit device if available
 - [ ] Tag `v<version>`, attach APKs, write release notes

@@ -1,9 +1,15 @@
+> Historical plan, written when moving from Postgres/PostgREST to PocketBase. The schema now lives in `backend/pocketbase/pb_migrations/` and the bootstrap script/`collections.json` mentioned below were removed; see `docs/SELF_HOSTING.md` for current setup.
+
 # Migrating the self-hosted backend to PocketBase
 
-A plan, not a decision. Today the backend is Postgres + PostgREST + nginx in
-three containers, with RLS off and a shared token in front. PocketBase would
-collapse that to one container, add realtime and real accounts, and make backups
-a directory copy.
+> **Status: done.** PocketBase shipped as the recommended backend (the app
+> speaks both protocols since v1.0.10; the Postgres bundle was removed at
+> v1.0.14). This page is kept as the historical plan.
+
+A plan, not a decision. When it was written the backend was Postgres + PostgREST
++ nginx in three containers, with RLS off and a shared token in front. PocketBase
+would collapse that to one container, add realtime and real accounts, and make
+backups a directory copy.
 
 The reason to do it: realtime. The reason not to: the id remap, and a login step
 in a flow that is currently account-free.

@@ -5,6 +5,8 @@ documented architecture, a reproducible release process, store metadata, and a
 mobile app that works on its own or against your own server.
 
 This is a plan, not a promise. It is phased so each step leaves the app working.
+Most of it has since shipped; the backend it assumed (Supabase) was later
+replaced by PocketBase.
 
 ## What openGym has, mapped to openPantry
 
