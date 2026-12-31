@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { upgradeImageResolution } from '@/lib/productImage';
+import { thumbnailImageResolution } from '@/lib/productImage';
 import { View, ScrollView, TextInput, RefreshControl, Animated, Easing, Share, Image } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Svg, Path, Defs, Pattern, Circle, Rect } from 'react-native-svg';
@@ -74,7 +75,7 @@ const ShoppingRow = React.memo(function ShoppingRow({
       </Tappable>
 
       {image ? (
-        <Image source={{ uri: upgradeImageResolution(image) ?? image }} resizeMode="contain" style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken }} />
+        <ExpoImage source={{ uri: thumbnailImageResolution(image) ?? image }} contentFit="contain" cachePolicy="memory-disk" style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken }} />
       ) : categoryImage(category ?? '') ? (
         <View style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           <Image source={categoryImage(category ?? '')!} style={{ width: 34, height: 34 }} resizeMode="contain" />
@@ -299,11 +300,17 @@ function StockedStamp({ count }: { count: number }) {
 }
 
 export default function ShoppingScreen() {
-  const {
-    inventory, shoppingList, consumptionLogs, house,
-    addToShoppingList, adjustShoppingQty, updatePantry, undoLastPantryUpdate,
-    removeFromShoppingList, clearPurchased, loadHouseData,
-  } = useOpenPantryStore();
+  const inventory = useOpenPantryStore(s => s.inventory);
+  const shoppingList = useOpenPantryStore(s => s.shoppingList);
+  const consumptionLogs = useOpenPantryStore(s => s.consumptionLogs);
+  const house = useOpenPantryStore(s => s.house);
+  const addToShoppingList = useOpenPantryStore(s => s.addToShoppingList);
+  const adjustShoppingQty = useOpenPantryStore(s => s.adjustShoppingQty);
+  const updatePantry = useOpenPantryStore(s => s.updatePantry);
+  const undoLastPantryUpdate = useOpenPantryStore(s => s.undoLastPantryUpdate);
+  const removeFromShoppingList = useOpenPantryStore(s => s.removeFromShoppingList);
+  const clearPurchased = useOpenPantryStore(s => s.clearPurchased);
+  const loadHouseData = useOpenPantryStore(s => s.loadHouseData);
   const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useCollapsibleHeader();
   const headerInset = useHeaderContentInset();

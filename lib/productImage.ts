@@ -7,6 +7,12 @@ export function upgradeImageResolution(url?: string): string | undefined {
   return url.replace(/\.(?:100|200)\.jpg$/i, '.400.jpg');
 }
 
+/** 200px variant for list thumbnails (40-64dp) to avoid decoding 400px bitmaps. */
+export function thumbnailImageResolution(url?: string): string | undefined {
+  if (!url) return undefined;
+  return url.replace(/\.(?:100|400)\.jpg$/i, '.200.jpg');
+}
+
 export function pickOpenFoodFactsImage(product: Record<string, unknown>): string | undefined {
   const raw =
     (product.image_front_url as string | undefined) ||

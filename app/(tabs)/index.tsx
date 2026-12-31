@@ -9,11 +9,13 @@ import {
   Animated,
   Image,
   AccessibilityInfo,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { Image as ExpoImage } from 'expo-image';
 import { useOpenPantryStore, InventoryItem, DEFAULT_HOUSE_OPTIONS } from '../../store/useOpenPantryStore';
-import { upgradeImageResolution } from '@/lib/productImage';
+import { thumbnailImageResolution } from '@/lib/productImage';
 import { theme } from '@/constants/theme';
 import { useC, useColors } from '@/lib/appearance';
 import { showMenu } from '@/lib/overlay';
@@ -125,10 +127,12 @@ const InventoryRow = React.memo(function InventoryRow({
     >
       {/* Leading thumbnail — item photo, else category art, else icon */}
       {item.image_url ? (
-        <Image
-          source={{ uri: upgradeImageResolution(item.image_url) ?? item.image_url }}
+        <ExpoImage
+          source={{ uri: thumbnailImageResolution(item.image_url) ?? item.image_url }}
           style={{ width: 64, height: 64, borderRadius: theme.radii.lg, backgroundColor: C.chipBg }}
-          resizeMode="contain"
+          contentFit="contain"
+          cachePolicy="memory-disk"
+          recyclingKey={item.id}
         />
       ) : (
         <View style={{ width: 64, height: 64, borderRadius: theme.radii.lg, backgroundColor: C.chipBg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
@@ -254,7 +258,11 @@ function SearchPill({
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function InventoryScreen() {
-  const { inventory, house, adjustInventoryQty, loadHouseData, loading } = useOpenPantryStore();
+  const inventory = useOpenPantryStore(s => s.inventory);
+  const house = useOpenPantryStore(s => s.house);
+  const adjustInventoryQty = useOpenPantryStore(s => s.adjustInventoryQty);
+  const loadHouseData = useOpenPantryStore(s => s.loadHouseData);
+  const loading = useOpenPantryStore(s => s.loading);
   const { scrollY, onScroll } = useCollapsibleHeader();
   const headerInset = useHeaderContentInset();
   const [searchQuery, setSearchQuery] = useState('');
@@ -311,6 +319,27 @@ export default function InventoryScreen() {
       .sort()
       .map(category => ({ title: category, data: sortItems(groups[category]) }));
   }, [filtered, sortBy]);
+
+  const keyExtractor = useCallback((item: InventoryItem) => item.id, []);
+
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: { title: string; data: InventoryItem[] } }) => (
+      <SectionHeader title={section.title} count={section.data.length} />
+    ),
+    [],
+  );
+
+  const renderItem = useCallback(
+    ({ item, index, section }: { item: InventoryItem; index: number; section: { title: string; data: InventoryItem[] } }) => (
+      <View>
+        <InventoryRow item={item} onNavigate={navigateToItem} onAdjust={adjustInventoryQty} />
+        {index < section.data.length - 1 && (
+          <View style={{ height: 1, backgroundColor: C.border, marginLeft: ROW_INSET, marginRight: PAD }} />
+        )}
+      </View>
+    ),
+    [navigateToItem, adjustInventoryQty, C.border],
+  );
 
   const openSort = () => {
     showMenu({
@@ -428,7 +457,11 @@ export default function InventoryScreen() {
       <AnimatedSectionList
         style={{ flex: 1 }}
         sections={sections}
-        keyExtractor={item => item.id}
+        keyExtractor={keyExtractor}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
         stickySectionHeadersEnabled={false}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -440,15 +473,8 @@ export default function InventoryScreen() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.accent} colors={[C.accent]} />
         }
-        renderSectionHeader={({ section: { title, data } }) => <SectionHeader title={title} count={data.length} />}
-        renderItem={({ item, index, section }) => (
-          <View>
-            <InventoryRow item={item} onNavigate={navigateToItem} onAdjust={adjustInventoryQty} />
-            {index < section.data.length - 1 && (
-              <View style={{ height: 1, backgroundColor: C.border, marginLeft: ROW_INSET, marginRight: PAD }} />
-            )}
-          </View>
-        )}
+        renderSectionHeader={renderSectionHeader}
+        renderItem={renderItem}
       />
 
       <View style={{ position: 'absolute', left: PAD, right: PAD, bottom: 16, zIndex: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>

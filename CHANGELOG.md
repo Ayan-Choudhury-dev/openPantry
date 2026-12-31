@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.8
+
+- Smoother lists on older phones: product thumbnails load 200px images via
+  expo-image with memory/disk caching, quantity pops use the native Animated
+  driver instead of per-row Reanimated worklets, Pantry/Shopping subscribe to
+  only the store fields they render, and the pantry list windows its rows.
+
 ## 1.1.7
 
 - Barcode scanning camera preview renders again: the native scanner view

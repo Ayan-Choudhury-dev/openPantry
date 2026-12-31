@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, ScrollView, Image, Linking, ActivityIndicator, TextInput, AppState, PermissionsAndroid, Platform } from 'react-native';
+import { View, ScrollView, Linking, ActivityIndicator, TextInput, AppState, PermissionsAndroid, Platform } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +11,7 @@ import { PickerSheet } from '../components/PickerSheet';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { useOpenPantryStore, type InventoryItem } from '../store/useOpenPantryStore';
 import { lookupProduct } from '../lib/productLookup';
+import { thumbnailImageResolution } from '@/lib/productImage';
 import { upgradeImageResolution } from '../lib/productImage';
 import { theme } from '@/constants/theme';
 import { useColors } from '@/lib/appearance';
@@ -342,7 +344,7 @@ export default function ScanScreen() {
             {pending.map(p => (
               <View key={p.barcode} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
                 {p.imageUrl ? (
-                  <Image source={{ uri: p.imageUrl }} resizeMode="contain" style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken }} />
+                  <ExpoImage source={{ uri: thumbnailImageResolution(p.imageUrl) ?? p.imageUrl }} contentFit="contain" cachePolicy="memory-disk" style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken }} />
                 ) : (
                   <View style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken, alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name="barcode-outline" size={20} color={colors.textMuted} />
