@@ -41,7 +41,8 @@ node scripts/check-screen-wiring.mjs
 # The metadata file is what F-Droid submits from; drift between it, app.json
 # and build.gradle ships the wrong version or fails the buildserver.
 step "F-Droid metadata matches app version"
-node - <<'NODE'
+META_CHECK="$(mktemp)"
+cat > "$META_CHECK" <<'NODE'
 const fs = require('fs');
 const appVersion = require('./app.json').expo.version;
 const gradle = fs.readFileSync('android/app/build.gradle', 'utf8');
@@ -68,6 +69,8 @@ for (const dep of banned) {
 if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
 console.log(`ok: metadata v${mName} (${mCode}) matches app`);
 NODE
+node "$META_CHECK"
+rm -f "$META_CHECK"
 
 if [[ -n "${PB_BIN:-}" ]]; then
   step "Backend smoke (local PocketBase binary)"
