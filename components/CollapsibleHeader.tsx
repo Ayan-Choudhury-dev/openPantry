@@ -52,11 +52,22 @@ export function CollapsibleHeaderBar({
   );
 }
 
-export function LargeTitle({ title, scrollY }: { title: string; scrollY: Animated.Value }) {
+export function LargeTitle({
+  title,
+  scrollY,
+  right,
+}: {
+  title: string;
+  scrollY: Animated.Value;
+  right?: React.ReactNode;
+}) {
   const colors = useColors();
   const scale = scrollY.interpolate({ inputRange: [-60, 0], outputRange: [1.08, 1], extrapolate: 'clamp' });
   return (
-    <Animated.Text style={[styles.largeTitle, { transform: [{ scale }], color: colors.text, fontFamily: theme.fonts.displayLight, paddingBottom: 16 }]}>{title}</Animated.Text>
+    <View style={styles.largeTitleRow}>
+      <Animated.Text style={[styles.largeTitle, { transform: [{ scale }], color: colors.text, fontFamily: theme.fonts.displayLight }]}>{title}</Animated.Text>
+      {right ? <View style={styles.largeTitleRight}>{right}</View> : null}
+    </View>
   );
 }
 
@@ -93,11 +104,20 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     maxWidth: '70%',
   },
+  largeTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: 16,
+  },
   largeTitle: {
+    flex: 1,
     fontSize: theme.type.display,
     letterSpacing: -0.5,
     color: theme.colors.text,
-    paddingHorizontal: layout.screenPadding,
-    paddingBottom: 8,
+  },
+  largeTitleRight: {
+    marginLeft: 12,
+    alignItems: 'flex-end',
   },
 });

@@ -9,7 +9,7 @@ import {
   Animated,
   Easing,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOpenPantryStore, flushLocalSave } from '../store/useOpenPantryStore';
@@ -18,8 +18,11 @@ import { Text } from '../components/ui/text';
 import { theme } from '@/constants/theme';
 import { useColors } from '@/lib/appearance';
 import { showDialog } from '@/lib/overlay';
+import { normalizeAddress, saveServerConfig } from '@/lib/serverConfig';
+import { initPocketBase, loginPocketBase, pocketBaseToken, probePocketBase } from '@/lib/pocketbase';
+import { redeemPairingCode } from '@/lib/sync';
 
-type Step = 'welcome' | 'name' | 'household' | 'pantry' | 'staples';
+type Step = 'welcome' | 'name' | 'household' | 'pantry' | 'staples' | 'join';
 
 const STAPLES: { name: string; category: string; location: string }[] = [
   { name: 'Milk',      category: 'Dairy',      location: 'Fridge' },
@@ -88,7 +91,10 @@ export default function OnboardingScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
 
-  const [step, setStep] = useState<Step>('welcome');
+  const params = useLocalSearchParams<{ join?: string; server?: string; code?: string }>();
+  const [step, setStep] = useState<Step>(() =>
+    params.join || params.server || params.code ? 'join' : 'welcome',
+  );
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
   /** Solo vs shared changes the household name flow. */
@@ -97,6 +103,15 @@ export default function OnboardingScreen() {
   const [houseName, setHouseName] = useState('');
   const [houseNameTouched, setHouseNameTouched] = useState(false);
   const [busy, setBusy] = useState(false);
+  const joining = useRef(false);
+
+  // Join-existing-household form (second device / new member).
+  const [joinServer, setJoinServer] = useState(String(params.server ?? ''));
+  const [joinCode, setJoinCode] = useState(String(params.code ?? '').toUpperCase().slice(0, 6));
+  const [joinName, setJoinName] = useState('');
+  const [joinEmail, setJoinEmail] = useState('');
+  const [joinPassword, setJoinPassword] = useState('');
+  const [joinError, setJoinError] = useState<string | null>(null);
 
   const enter = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -110,7 +125,8 @@ export default function OnboardingScreen() {
   }, [step, enter]);
 
   useEffect(() => {
-    if (profile) router.replace(profile.house_id ? '/(tabs)' : '/house-setup');
+    if (!profile || joining.current) return;
+    router.replace(profile.house_id ? '/(tabs)' : '/house-setup');
   }, [profile]);
 
   if (profile) return null;
@@ -163,6 +179,78 @@ export default function OnboardingScreen() {
     }
   };
 
+  const joinExisting = async () => {
+    if (busy) return;
+    setJoinError(null);
+    const base = normalizeAddress(joinServer);
+    const code = joinCode.trim().toUpperCase();
+    if (!base) {
+      setJoinError('Enter your server’s address, for example http://192.168.1.20:8090');
+      return;
+    }
+    if (code.length !== 6) {
+      setJoinError('Enter the six-character joining code from the household page.');
+      return;
+    }
+    if (!joinName.trim()) {
+      setJoinError('Enter your name.');
+      return;
+    }
+    if (!joinEmail.trim() || !joinPassword) {
+      setJoinError('Enter the email and password for your account on the server.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const reachable = await probePocketBase(base);
+      if (!reachable) {
+        setJoinError(
+          `That address did not answer like a PocketBase server.\n\n` +
+          'Check the address and that the server is running.',
+        );
+        return;
+      }
+      initPocketBase(base);
+      const loginError = await loginPocketBase(joinEmail.trim(), joinPassword);
+      if (loginError) {
+        setJoinError(`Sign-in failed.\n\n${loginError}`);
+        return;
+      }
+      const houseId = await redeemPairingCode(code);
+      if (!houseId) {
+        setJoinError('That joining code has expired or was already used. Ask for a new one.');
+        return;
+      }
+
+      joining.current = true;
+      const signUpError = await signUp(joinName.trim());
+      if (signUpError) {
+        joining.current = false;
+        setJoinError(signUpError);
+        return;
+      }
+
+      await saveServerConfig({ url: base, token: pocketBaseToken() });
+      useOpenPantryStore.setState({ serverConfigured: true, syncError: null });
+      const adopted = await useOpenPantryStore.getState().adoptServerHouse(houseId);
+      if (!adopted) {
+        joining.current = false;
+        setJoinError('The server answered, but that pantry could not be loaded. Try again.');
+        return;
+      }
+
+      await flushLocalSave();
+      joining.current = false;
+      router.replace('/(tabs)');
+    } catch (e) {
+      joining.current = false;
+      setJoinError(e instanceof Error ? e.message : 'Could not join that household. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const order: Step[] = ['welcome', 'name', 'household', 'pantry', 'staples'];
   const stepIndex = order.indexOf(step);
 
@@ -188,19 +276,21 @@ export default function OnboardingScreen() {
           paddingBottom: insets.bottom + 24,
         }}
       >
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 28 }}>
-          {order.map((_, i) => (
-            <View
-              key={i}
-              style={{
-                width: i === stepIndex ? 22 : 7,
-                height: 7,
-                borderRadius: 4,
-                backgroundColor: i <= stepIndex ? colors.accent : colors.border,
-              }}
-            />
-          ))}
-        </View>
+        {step !== 'join' && (
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 28 }}>
+            {order.map((_, i) => (
+              <View
+                key={i}
+                style={{
+                  width: i === stepIndex ? 22 : 7,
+                  height: 7,
+                  borderRadius: 4,
+                  backgroundColor: i <= stepIndex ? colors.accent : colors.border,
+                }}
+              />
+            ))}
+          </View>
+        )}
 
         <Animated.View
           style={{
@@ -389,11 +479,105 @@ export default function OnboardingScreen() {
             </View>
           )}
 
+          {step === 'join' && (
+            <View>
+              <Text style={{ fontSize: 30, color: colors.text, fontFamily: theme.fonts.displayBold, letterSpacing: -0.4 }}>
+                Join your household
+              </Text>
+              <Text style={{ color: colors.textMuted, fontSize: theme.type.md, marginTop: 8, marginBottom: 20, lineHeight: 22 }}>
+                Use the server address and six-character joining code from the household page. Your account was created on that server.
+              </Text>
+
+              <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, fontFamily: theme.fonts.medium, marginBottom: 6, marginLeft: 4 }}>
+                Server address
+              </Text>
+              <TextInput
+                style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border, borderRadius: theme.radii.md, paddingHorizontal: 16, height: 52, fontSize: theme.type.body, color: colors.text, fontFamily: theme.fonts.mono }}
+                placeholder="192.168.1.20:8090"
+                placeholderTextColor={colors.textFaint}
+                value={joinServer}
+                onChangeText={text => { setJoinServer(text); setJoinError(null); }}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                editable={!busy}
+              />
+
+              <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, fontFamily: theme.fonts.medium, marginTop: 14, marginBottom: 6, marginLeft: 4 }}>
+                Six-character code
+              </Text>
+              <TextInput
+                style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border, borderRadius: theme.radii.md, paddingHorizontal: 16, height: 52, fontSize: theme.type.body, color: colors.text, fontFamily: theme.fonts.mono, letterSpacing: 4, textAlign: 'center' }}
+                placeholder="ABC234"
+                placeholderTextColor={colors.textFaint}
+                value={joinCode}
+                onChangeText={text => { setJoinCode(text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)); setJoinError(null); }}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={6}
+                editable={!busy}
+              />
+
+              <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, fontFamily: theme.fonts.medium, marginTop: 14, marginBottom: 6, marginLeft: 4 }}>
+                Your name
+              </Text>
+              <TextInput
+                style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border, borderRadius: theme.radii.md, paddingHorizontal: 16, height: 52, fontSize: theme.type.body, color: colors.text }}
+                placeholder="Your name"
+                placeholderTextColor={colors.textFaint}
+                value={joinName}
+                onChangeText={text => { setJoinName(text); setJoinError(null); }}
+                autoCorrect={false}
+                autoCapitalize="words"
+                editable={!busy}
+              />
+
+              <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, fontFamily: theme.fonts.medium, marginTop: 14, marginBottom: 6, marginLeft: 4 }}>
+                Server account email
+              </Text>
+              <TextInput
+                style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border, borderRadius: theme.radii.md, paddingHorizontal: 16, height: 52, fontSize: theme.type.body, color: colors.text }}
+                placeholder="you@example.com"
+                placeholderTextColor={colors.textFaint}
+                value={joinEmail}
+                onChangeText={text => { setJoinEmail(text); setJoinError(null); }}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                editable={!busy}
+              />
+
+              <Text style={{ color: colors.textMuted, fontSize: theme.type.caption, fontFamily: theme.fonts.medium, marginTop: 14, marginBottom: 6, marginLeft: 4 }}>
+                Password
+              </Text>
+              <TextInput
+                style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border, borderRadius: theme.radii.md, paddingHorizontal: 16, height: 52, fontSize: theme.type.body, color: colors.text }}
+                placeholder="Password"
+                placeholderTextColor={colors.textFaint}
+                value={joinPassword}
+                onChangeText={text => { setJoinPassword(text); setJoinError(null); }}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!busy}
+              />
+
+              {joinError && (
+                <Text style={{ color: colors.danger, fontSize: theme.type.caption, lineHeight: 19, marginTop: 12 }}>
+                  {joinError}
+                </Text>
+              )}
+            </View>
+          )}
+
         </Animated.View>
 
         <View style={{ gap: 10, marginTop: 32 }}>
           {step === 'welcome' && (
-            <PrimaryButton label="Get started" onPress={() => setStep('name')} />
+            <>
+              <PrimaryButton label="Set up a new pantry" onPress={() => setStep('name')} />
+              <SecondaryButton label="Join an existing household" onPress={() => setStep('join')} />
+            </>
           )}
 
           {step === 'name' && (
@@ -429,6 +613,18 @@ export default function OnboardingScreen() {
                 disabled={picked.size === 0}
               />
               <SecondaryButton label="Skip for now" onPress={afterStaples} />
+            </>
+          )}
+
+          {step === 'join' && (
+            <>
+              <PrimaryButton
+                label={busy ? 'Joining…' : 'Join household'}
+                onPress={joinExisting}
+                disabled={busy}
+                busy={busy}
+              />
+              <SecondaryButton label="Back" onPress={() => { setStep('welcome'); setJoinError(null); }} disabled={busy} />
             </>
           )}
 

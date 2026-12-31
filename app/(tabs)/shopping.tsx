@@ -453,7 +453,6 @@ export default function ShoppingScreen() {
         scrollY={scrollY}
         right={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-            <SyncStatusChip />
             <Tappable
               onPress={() => shareSheetRef.current?.present()}
               hitSlop={10}
@@ -485,7 +484,7 @@ export default function ShoppingScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.accent} colors={[C.accent]} />
         }
       >
-        <LargeTitle title="Shopping list" scrollY={scrollY} />
+        <LargeTitle title="Shopping list" scrollY={scrollY} right={<SyncStatusChip />} />
 
         {/* Filter chips — uniform with Inventory */}
         <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: PAD, marginBottom: 4 }}>

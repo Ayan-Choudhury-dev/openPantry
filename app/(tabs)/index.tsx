@@ -213,46 +213,43 @@ function SearchPill({
   query,
   onQueryChange,
   onClear,
-  bottom,
 }: {
   query: string;
   onQueryChange: (q: string) => void;
   onClear: () => void;
-  bottom: number;
 }) {
   const C = useC();
   return (
-    <View style={{ position: 'absolute', left: PAD, right: PAD, bottom: 16, zIndex: 10 }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: C.card,
-          borderRadius: theme.radii.pill,
-          height: 48,
-          paddingHorizontal: 16,
-          gap: 8,
-          borderWidth: 1,
-          borderColor: C.borderLight,
-          ...theme.elevation.floating,
-        }}
-      >
-        <Ionicons name="search-outline" size={19} color={C.muted} />
-        <TextInput
-          style={{ flex: 1, fontSize: theme.type.md, color: C.text, fontFamily: theme.fonts.regular }}
-          placeholder="Search pantry"
-          placeholderTextColor={C.faint}
-          value={query}
-          onChangeText={onQueryChange}
-          returnKeyType="search"
-          accessibilityLabel="Search pantry"
-        />
-        {query.length > 0 && (
-          <Tappable onPress={onClear} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={18} color={C.muted} />
-          </Tappable>
-        )}
-      </View>
+    <View
+      style={{
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: C.card,
+        borderRadius: theme.radii.pill,
+        height: 48,
+        paddingHorizontal: 16,
+        gap: 8,
+        borderWidth: 1,
+        borderColor: C.borderLight,
+        ...theme.elevation.floating,
+      }}
+    >
+      <Ionicons name="search-outline" size={19} color={C.muted} />
+      <TextInput
+        style={{ flex: 1, fontSize: theme.type.md, color: C.text, fontFamily: theme.fonts.regular }}
+        placeholder="Search pantry"
+        placeholderTextColor={C.faint}
+        value={query}
+        onChangeText={onQueryChange}
+        returnKeyType="search"
+        accessibilityLabel="Search pantry"
+      />
+      {query.length > 0 && (
+        <Tappable onPress={onClear} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear search">
+          <Ionicons name="close-circle" size={18} color={C.muted} />
+        </Tappable>
+      )}
     </View>
   );
 }
@@ -376,13 +373,31 @@ export default function InventoryScreen() {
 
   const headerBlock = (
     <View>
-      <LargeTitle title="Pantry" scrollY={scrollY} />
+      <LargeTitle title="Pantry" scrollY={scrollY} right={<SyncStatusChip />} />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         style={{ flexGrow: 0 }}
         contentContainerStyle={{ alignItems: 'center', paddingHorizontal: PAD, paddingVertical: 12, gap: 8 }}
       >
+        <Tappable
+          onPress={openSort}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel="Sort pantry"
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: theme.radii.pill,
+            backgroundColor: sortBy === 'name' ? C.card : C.chipBg,
+            borderWidth: 1,
+            borderColor: sortBy === 'name' ? C.border : C.text,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons name="swap-vertical" size={18} color={C.text} />
+        </Tappable>
         <Chip label="All" icon="grid-outline" active={selectedCategory === null} onPress={() => setSelectedCategory(null)} />
         <Chip label="Low stock" icon="alert-circle-outline" active={selectedCategory === 'low-stock'} onPress={() => setSelectedCategory(selectedCategory === 'low-stock' ? null : 'low-stock')} />
         <Chip label="Out of stock" icon="close-circle-outline" active={selectedCategory === 'out-of-stock'} onPress={() => setSelectedCategory(selectedCategory === 'out-of-stock' ? null : 'out-of-stock')} />
@@ -421,33 +436,7 @@ export default function InventoryScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior="padding">
-      <CollapsibleHeaderBar
-        title="Pantry"
-        scrollY={scrollY}
-        right={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-            <SyncStatusChip />
-            <Tappable
-              onPress={openSort}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Sort pantry"
-              style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name="swap-vertical" size={22} color={C.text} />
-            </Tappable>
-            <Tappable
-              onPress={() => router.push('/scan')}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Add item — scan a barcode or enter manually"
-              style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name="add" size={26} color={C.accent} />
-            </Tappable>
-          </View>
-        }
-      />
+      <CollapsibleHeaderBar title="Pantry" scrollY={scrollY} />
 
       <AnimatedSectionList
         style={{ flex: 1 }}
@@ -475,12 +464,29 @@ export default function InventoryScreen() {
         )}
       />
 
-      <SearchPill
-        query={searchQuery}
-        onQueryChange={setSearchQuery}
-        onClear={() => setSearchQuery('')}
-        bottom={searchBottom}
-      />
+      <View style={{ position: 'absolute', left: PAD, right: PAD, bottom: searchBottom, zIndex: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <SearchPill
+          query={searchQuery}
+          onQueryChange={setSearchQuery}
+          onClear={() => setSearchQuery('')}
+        />
+        <Tappable
+          onPress={() => router.push('/scan')}
+          accessibilityRole="button"
+          accessibilityLabel="Add item — scan a barcode or enter manually"
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: theme.radii.pill,
+            backgroundColor: C.accent,
+            alignItems: 'center',
+            justifyContent: 'center',
+            ...theme.elevation.floating,
+          }}
+        >
+          <Ionicons name="add" size={26} color={theme.colors.onAccent} />
+        </Tappable>
+      </View>
     </KeyboardAvoidingView>
   );
 }

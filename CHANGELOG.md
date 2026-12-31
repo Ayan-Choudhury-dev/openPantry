@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.6
+
+- Joining an existing household from a new device: onboarding now offers
+  "Join an existing household" (server address, joining code, name, server
+  account) and skips household creation, pantry setup and staples. Deep links
+  (`openpantry://join?server=…&code=…`) open the join form prefilled on a fresh
+  install.
+- Default category artwork is now 512×512 (upscaled from the 128px renders)
+  so item detail pages are no longer blurry.
+- Pantry and Shopping list show the connected/sync status beside the tab title,
+  right aligned.
+- Pantry's Add button is a FAB beside the search field, and the search field
+  shrinks to make room for it.
+- Sort/filter control moved out of the header and into the filter chip row as
+  the first chip, left of "All".
+
 ## 1.1.5
 
 - Self-hosted backend streamlined for one household per server: schema migrates

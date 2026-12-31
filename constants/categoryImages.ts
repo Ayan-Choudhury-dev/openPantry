@@ -3,7 +3,7 @@ import type { ImageSourcePropType } from 'react-native';
 /**
  * Category artwork (3D objects) sourced from The Thiings Collection —
  * https://www.thiings.co/things — free-to-use AI-generated 3D icons.
- * Downscaled to 256² and bundled locally (see assets/images/categories/).
+ * Bundled locally at 512² (see assets/images/categories/).
  */
 export const CATEGORY_IMAGE: Record<string, ImageSourcePropType> = {
   Dairy: require('../assets/images/categories/dairy.png'),

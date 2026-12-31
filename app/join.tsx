@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useOpenPantryStore } from '@/store/useOpenPantryStore';
 import { useColors } from '@/lib/appearance';
 
 /**
@@ -15,13 +16,16 @@ export default function JoinScreen() {
   const { server, code } = useLocalSearchParams<{ server?: string; code?: string }>();
 
   useEffect(() => {
-    router.replace({
-      pathname: '/server',
-      params: {
-        ...(server ? { server: String(server) } : {}),
-        ...(code ? { code: String(code) } : {}),
-      },
-    });
+    const params = {
+      ...(server ? { server: String(server) } : {}),
+      ...(code ? { code: String(code) } : {}),
+    };
+    const profile = useOpenPantryStore.getState().profile;
+    if (profile) {
+      router.replace({ pathname: '/server', params });
+    } else {
+      router.replace({ pathname: '/onboarding', params: { join: '1', ...params } });
+    }
   }, [server, code]);
 
   return (
