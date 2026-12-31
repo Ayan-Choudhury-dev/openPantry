@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.7
+
+- Barcode scanning camera preview renders again: the native scanner view
+  sizes the ZXing preview to the screen, and scanner overlays (close, torch,
+  manual entry, frame) sit in the React view layer.
+- Pantry search field and Add FAB sit just above the tab bar instead of
+  floating mid-screen.
+
 ## 1.1.6
 
 - Joining an existing household from a new device: onboarding now offers
