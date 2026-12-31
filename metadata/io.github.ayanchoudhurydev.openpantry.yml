@@ -36,9 +36,9 @@ Repo: https://github.com/Ayan-Choudhury-dev/openPantry
 # sign. The app has no Google Play Services / ML Kit / Firebase dependencies:
 # barcode scanning uses ZXing (com.journeyapps:zxing-android-embedded).
 Builds:
-  - versionName: 1.1.5
-    versionCode: 25
-    commit: v1.1.5
+  - versionName: 1.1.6
+    versionCode: 26
+    commit: v1.1.6
     subdir: android/app
     sudo:
       - echo "deb https://deb.debian.org/debian forky main" > /etc/apt/sources.list.d/forky.list
@@ -72,5 +72,5 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: android/app/build.gradle|versionCode\s+(\d+)|.|versionName\s+"([^"]+)"
-CurrentVersion: 1.1.5
-CurrentVersionCode: 25
+CurrentVersion: 1.1.6
+CurrentVersionCode: 26
