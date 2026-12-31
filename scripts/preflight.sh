@@ -44,7 +44,7 @@ step "F-Droid metadata matches app version"
 META_CHECK="$(mktemp)"
 cat > "$META_CHECK" <<'NODE'
 const fs = require('fs');
-const appVersion = require('./app.json').expo.version;
+const appVersion = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.version;
 const gradle = fs.readFileSync('android/app/build.gradle', 'utf8');
 const gName = gradle.match(/versionName\s+"([^"]+)"/)?.[1];
 const gCode = gradle.match(/versionCode\s+(\d+)/)?.[1];
@@ -62,7 +62,7 @@ if (mCommit !== `v${appVersion}`) errs.push(`metadata commit=${mCommit} != v${ap
 if (curName !== appVersion) errs.push(`CurrentVersion=${curName} != ${appVersion}`);
 if (curCode !== gCode) errs.push(`CurrentVersionCode=${curCode} != ${gCode}`);
 const banned = ['expo-camera', 'expo-notifications', 'expo-auth-session', 'expo-dev-client', '@supabase/supabase-js'];
-const pkg = require('./package.json');
+const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 for (const dep of banned) {
   if (pkg.dependencies?.[dep] || pkg.devDependencies?.[dep]) errs.push(`F-Droid blocker: ${dep} is installed`);
 }
