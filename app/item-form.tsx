@@ -301,7 +301,7 @@ export default function ItemFormScreen() {
             {imageUri ? (
               <Image
                 source={{ uri: imageUri }}
-                resizeMode="cover"
+                resizeMode="contain"
                 style={{ width: '100%', aspectRatio: 1, borderRadius: theme.radii.lg, backgroundColor: colors.surfaceSunken }}
               />
             ) : categoryArt ? (
@@ -666,7 +666,7 @@ export default function ItemFormScreen() {
         <View style={{ paddingHorizontal: 24, paddingTop: 4, paddingBottom: 24, alignItems: 'center' }}>
           <View style={{ width: '100%', aspectRatio: 1, borderRadius: theme.radii.lg, backgroundColor: colors.surfaceSunken, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
             {imageUri ? (
-              <Image source={{ uri: imageUri }} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+              <Image source={{ uri: imageUri }} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
             ) : categoryArt ? (
               <Image source={categoryArt} resizeMode="contain" style={{ width: '68%', height: '68%' }} />
             ) : (

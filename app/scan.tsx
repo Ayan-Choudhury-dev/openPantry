@@ -342,7 +342,7 @@ export default function ScanScreen() {
             {pending.map(p => (
               <View key={p.barcode} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
                 {p.imageUrl ? (
-                  <Image source={{ uri: p.imageUrl }} style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken }} />
+                  <Image source={{ uri: p.imageUrl }} resizeMode="contain" style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken }} />
                 ) : (
                   <View style={{ width: 40, height: 40, borderRadius: theme.radii.sm, backgroundColor: colors.surfaceSunken, alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name="barcode-outline" size={20} color={colors.textMuted} />

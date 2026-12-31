@@ -7,6 +7,8 @@
   manual entry, frame) sit in the React view layer.
 - Pantry search field and Add FAB sit just above the tab bar instead of
   floating mid-screen.
+- Product and item photos now fit inside their thumbnails and detail frames
+  (`contain`) instead of being cropped.
 
 ## 1.1.6
 

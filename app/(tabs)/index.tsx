@@ -128,6 +128,7 @@ const InventoryRow = React.memo(function InventoryRow({
         <Image
           source={{ uri: upgradeImageResolution(item.image_url) ?? item.image_url }}
           style={{ width: 64, height: 64, borderRadius: theme.radii.lg, backgroundColor: C.chipBg }}
+          resizeMode="contain"
         />
       ) : (
         <View style={{ width: 64, height: 64, borderRadius: theme.radii.lg, backgroundColor: C.chipBg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
