@@ -5,8 +5,6 @@ import {
   TextInput,
   ScrollView,
   KeyboardAvoidingView,
-  Keyboard,
-  Platform,
   RefreshControl,
   Animated,
   Image,
@@ -14,7 +12,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOpenPantryStore, InventoryItem, DEFAULT_HOUSE_OPTIONS } from '../../store/useOpenPantryStore';
 import { upgradeImageResolution } from '@/lib/productImage';
 import { theme } from '@/constants/theme';
@@ -257,25 +254,16 @@ function SearchPill({
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function InventoryScreen() {
   const { inventory, house, adjustInventoryQty, loadHouseData, loading } = useOpenPantryStore();
-  const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useCollapsibleHeader();
   const headerInset = useHeaderContentInset();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<Filter>(null);
   const [sortBy, setSortBy] = useState<'name' | 'qty' | 'recent'>('name');
-  const [iosKeyboardOpen, setIosKeyboardOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const lastNav = useRef(0);
   const shimmer = useRef(new Animated.Value(1)).current;
   const C = useC();
   const colors = useColors();
-
-  useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    const show = Keyboard.addListener('keyboardWillShow', () => setIosKeyboardOpen(true));
-    const hide = Keyboard.addListener('keyboardWillHide', () => setIosKeyboardOpen(false));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
 
   const navigateToItem = useCallback((itemId: string) => {
     const now = Date.now();
@@ -333,8 +321,6 @@ export default function InventoryScreen() {
       ],
     });
   };
-
-  const searchBottom = Platform.OS === 'ios' && iosKeyboardOpen ? 12 : insets.bottom + 88;
 
   // Skeleton shown on first load; opacity-only shimmer (compositor prop).
   const showSkeleton = loading && inventory.length === 0;
@@ -464,7 +450,7 @@ export default function InventoryScreen() {
         )}
       />
 
-      <View style={{ position: 'absolute', left: PAD, right: PAD, bottom: searchBottom, zIndex: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ position: 'absolute', left: PAD, right: PAD, bottom: 16, zIndex: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <SearchPill
           query={searchQuery}
           onQueryChange={setSearchQuery}

@@ -1,6 +1,7 @@
 package openpantry.scanner
 
 import android.content.Context
+import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import com.google.zxing.BarcodeFormat
 import com.journeyapps.barcodescanner.BarcodeCallback
@@ -97,6 +98,19 @@ class OpenPantryScannerView(
     pause()
     attached = false
     super.onDetachedFromWindow()
+  }
+
+  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+    super.onLayout(changed, l, t, r, b)
+    val w = r - l
+    val h = b - t
+    if (w > 0 && h > 0) {
+      barcodeView.measure(
+        MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+        MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
+      )
+      barcodeView.layout(0, 0, w, h)
+    }
   }
 
   fun resume() {

@@ -258,62 +258,65 @@ export default function ScanScreen() {
   return (
     <BottomSheetModalProvider>
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <ScannerView
-        style={{ flex: 1 }}
-        barcodeTypes={BARCODE_TYPES}
-        torch={torch}
-        onBarcodeScanned={pausedRef.current ? undefined : handleScan}
-      >
-        <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Tappable
-            onPress={() => router.back()}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="Close scanner"
-            style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)' }}
-          >
-            <Ionicons name="close" size={22} color="#fff" />
-          </Tappable>
-          <View style={{ flex: 1 }} />
-          <Tappable
-            onPress={() => setTorch(t => !t)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: torch }}
-            accessibilityLabel={torch ? 'Turn the light off' : 'Turn the light on'}
-            style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: torch ? colors.accent : 'rgba(0,0,0,0.45)' }}
-          >
-            <Ionicons name={torch ? 'flashlight' : 'flashlight-outline'} size={18} color="#fff" />
-          </Tappable>
-          <Tappable
-            onPress={() => router.push('/item-form')}
-            accessibilityRole="button"
-            accessibilityLabel="Enter an item manually"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)' }}
-          >
-            <Ionicons name="create-outline" size={16} color="#fff" />
-            <Text style={{ color: '#fff', fontSize: theme.type.caption, fontFamily: theme.fonts.medium }}>Enter manually</Text>
-          </Tappable>
-          <Tappable
-            onPress={() => { setContinuous(c => !c); pausedRef.current = false; }}
-            accessibilityRole="button"
-            accessibilityState={{ selected: continuous }}
-            accessibilityLabel={continuous ? 'Continuous scanning on' : 'Single scan mode'}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: continuous ? colors.accent : 'rgba(0,0,0,0.45)' }}
-          >
-            <Ionicons name="repeat" size={16} color="#fff" />
-            <Text style={{ color: '#fff', fontSize: theme.type.caption, fontFamily: theme.fonts.medium }}>
-              {continuous ? 'Continuous' : 'Single'}
-            </Text>
-          </Tappable>
-        </View>
+      <View style={{ flex: 1 }}>
+        <ScannerView
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          barcodeTypes={BARCODE_TYPES}
+          torch={torch}
+          onBarcodeScanned={pausedRef.current ? undefined : handleScan}
+        />
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+          <View pointerEvents="box-none" style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Tappable
+              onPress={() => router.back()}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Close scanner"
+              style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)' }}
+            >
+              <Ionicons name="close" size={22} color="#fff" />
+            </Tappable>
+            <View style={{ flex: 1 }} />
+            <Tappable
+              onPress={() => setTorch(t => !t)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: torch }}
+              accessibilityLabel={torch ? 'Turn the light off' : 'Turn the light on'}
+              style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: torch ? colors.accent : 'rgba(0,0,0,0.45)' }}
+            >
+              <Ionicons name={torch ? 'flashlight' : 'flashlight-outline'} size={18} color="#fff" />
+            </Tappable>
+            <Tappable
+              onPress={() => router.push('/item-form')}
+              accessibilityRole="button"
+              accessibilityLabel="Enter an item manually"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)' }}
+            >
+              <Ionicons name="create-outline" size={16} color="#fff" />
+              <Text style={{ color: '#fff', fontSize: theme.type.caption, fontFamily: theme.fonts.medium }}>Enter manually</Text>
+            </Tappable>
+            <Tappable
+              onPress={() => { setContinuous(c => !c); pausedRef.current = false; }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: continuous }}
+              accessibilityLabel={continuous ? 'Continuous scanning on' : 'Single scan mode'}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: continuous ? colors.accent : 'rgba(0,0,0,0.45)' }}
+            >
+              <Ionicons name="repeat" size={16} color="#fff" />
+              <Text style={{ color: '#fff', fontSize: theme.type.caption, fontFamily: theme.fonts.medium }}>
+                {continuous ? 'Continuous' : 'Single'}
+              </Text>
+            </Tappable>
+          </View>
 
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
-          <View style={{ width: 260, height: 170, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', borderRadius: theme.radii.lg }} />
-          <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: theme.type.label, marginTop: 14 }}>
-            {pausedRef.current ? 'Captured — tap Scan again' : 'Point at a barcode'}
-          </Text>
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
+            <View style={{ width: 260, height: 170, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', borderRadius: theme.radii.lg }} />
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: theme.type.label, marginTop: 14 }}>
+              {pausedRef.current ? 'Captured — tap Scan again' : 'Point at a barcode'}
+            </Text>
+          </View>
         </View>
-      </ScannerView>
+      </View>
 
       <View style={{ backgroundColor: colors.background, borderTopLeftRadius: theme.radii.xl, borderTopRightRadius: theme.radii.xl, marginTop: -theme.radii.xl, paddingBottom: insets.bottom + 12, maxHeight: '58%' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 }}>
