@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pickOpenFoodFactsImage, thumbnailImageResolution, upgradeImageResolution } from './productImage';
+import { lowResImageResolution, pickOpenFoodFactsImage, thumbnailImageResolution, upgradeImageResolution } from './productImage';
 
 describe('upgradeImageResolution', () => {
   it('raises OpenFoodFacts 100/200 thumbnails to 400px', () => {
@@ -34,6 +34,23 @@ describe('thumbnailImageResolution', () => {
     expect(thumbnailImageResolution(off200)).toBe(off200);
     expect(thumbnailImageResolution('https://cdn.example.com/photo.jpg')).toBe('https://cdn.example.com/photo.jpg');
     expect(thumbnailImageResolution(undefined)).toBeUndefined();
+  });
+});
+
+describe('lowResImageResolution', () => {
+  it('downgrades 400/200 variants to the 100px variant', () => {
+    expect(
+      lowResImageResolution('https://images.openfoodfacts.org/images/products/1/front_en.3.400.jpg'),
+    ).toBe('https://images.openfoodfacts.org/images/products/1/front_en.3.100.jpg');
+    expect(
+      lowResImageResolution('https://images.openfoodfacts.org/images/products/1/front_en.3.200.jpg'),
+    ).toBe('https://images.openfoodfacts.org/images/products/1/front_en.3.100.jpg');
+  });
+
+  it('leaves local files and unknown URLs untouched', () => {
+    expect(lowResImageResolution('file:///data/user/0/app/cache/photo.jpg')).toBe('file:///data/user/0/app/cache/photo.jpg');
+    expect(lowResImageResolution('https://images.openfoodfacts.org/images/products/1/front_en.3.100.jpg')).toBe('https://images.openfoodfacts.org/images/products/1/front_en.3.100.jpg');
+    expect(lowResImageResolution(undefined)).toBeUndefined();
   });
 });
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.9
+
+- Product photos now show a blurred low-res copy filling the whole frame while
+  the sharp image loads and behind letterboxed `contain` photos, instead of a
+  gray background.
+
 ## 1.1.8
 
 - Smoother lists on older phones: product thumbnails load 200px images via

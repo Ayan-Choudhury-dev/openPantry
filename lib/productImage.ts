@@ -13,6 +13,12 @@ export function thumbnailImageResolution(url?: string): string | undefined {
   return url.replace(/\.(?:100|400)\.jpg$/i, '.200.jpg');
 }
 
+/** 100px variant used as a blurred stand-in/backdrop while the photo loads. */
+export function lowResImageResolution(url?: string): string | undefined {
+  if (!url) return undefined;
+  return url.replace(/\.(?:200|400)\.jpg$/i, '.100.jpg');
+}
+
 export function pickOpenFoodFactsImage(product: Record<string, unknown>): string | undefined {
   const raw =
     (product.image_front_url as string | undefined) ||
