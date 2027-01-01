@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+
+- Simpler add flow: the scanner scans continuously (no Single/Continuous
+  toggle) and a top-bar Photo button captures the item and opens Add new item
+  with the photo prefilled; location picking moved out of the scan list so
+  details can be filled in later.
+- Add new item is now a single screen: category and location are folded under
+  an optional "More details" row, quantity defaults to 1, and an item can be
+  saved with just a photo (named "New item").
+- Tapping a photo in item details now offers Take photo and Choose from
+  gallery instead of forcing the gallery.
+
 ## 1.1.9
 
 - Product photos now show a blurred low-res copy filling the whole frame while

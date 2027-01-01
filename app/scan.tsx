@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Linking, ActivityIndicator, TextInput, AppState, PermissionsAndroid, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,13 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScannerView } from '../modules/openpantry-scanner';
 import { Tappable } from '../components/ui/tappable';
 import { Text } from '../components/ui/text';
-import { PickerSheet } from '../components/PickerSheet';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { useOpenPantryStore, type InventoryItem } from '../store/useOpenPantryStore';
 import { lookupProduct } from '../lib/productLookup';
-import { thumbnailImageResolution } from '@/lib/productImage';
+import { thumbnailImageResolution, upgradeImageResolution } from '@/lib/productImage';
 import { ProductImage } from '../components/ProductImage';
-import { upgradeImageResolution } from '../lib/productImage';
+import { takeItemPhoto } from '../lib/itemPhoto';
 import { theme } from '@/constants/theme';
 import { useColors } from '@/lib/appearance';
 import { showToast } from '@/lib/overlay';
@@ -38,7 +37,7 @@ type Pending = {
 };
 
 export default function ScanScreen() {
-  const { inventory, houseOptions, addInventoryItem, editInventoryItem, restockInventory, logConsumption, addHouseOption } = useOpenPantryStore();
+  const { inventory, addInventoryItem, editInventoryItem, restockInventory, logConsumption } = useOpenPantryStore();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const scannerSupported = Platform.OS === 'android';
@@ -76,24 +75,15 @@ export default function ScanScreen() {
   }, [refreshPermission]);
 
   const [pending, setPending] = useState<Pending[]>([]);
-  const [continuous, setContinuous] = useState(false); // single scan is the default
   const [busy, setBusy] = useState(false);
   const [adds, setAdds] = useState(0);
-  const [locationTarget, setLocationTarget] = useState<string | null>(null);
-  // Remembered across scans so unpacking a bag doesn't mean re-picking each time.
-  const [lastLocation, setLastLocation] = useState('');
+  const [capturingPhoto, setCapturingPhoto] = useState(false);
   const [torch, setTorch] = useState(false);
   /** Barcode currently being renamed inline — unknown products are named here. */
   const [editing, setEditing] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
 
-  const locationOptions = useMemo(
-    () => houseOptions.filter(o => o.type === 'location'),
-    [houseOptions],
-  );
-
   const lastScan = useRef<{ code: string; at: number }>({ code: '', at: 0 });
-  const pausedRef = useRef(false);
 
   const findExisting = useCallback(
     (barcode: string, name?: string): InventoryItem | undefined => {
@@ -108,8 +98,8 @@ export default function ScanScreen() {
 
   const handleScan = useCallback(
     async ({ data }: { data: string }) => {
+      if (capturingPhoto) return;
       const now = Date.now();
-      if (pausedRef.current) return;
       // The camera fires continuously — ignore an immediate repeat of the same code.
       if (data === lastScan.current.code && now - lastScan.current.at < 2000) return;
       lastScan.current = { code: data, at: now };
@@ -120,8 +110,6 @@ export default function ScanScreen() {
         return;
       }
 
-      if (!continuous) pausedRef.current = true;
-
       tapHaptic();
       const known = findExisting(data);
       setPending(prev => [
@@ -130,9 +118,8 @@ export default function ScanScreen() {
           barcode: data,
           name: known?.name ?? '',
           category: known?.category ?? 'Other',
-          // A fresh scan is never blocked on picking a location: remember the
-          // last one, else fall back to Pantry and let the chip change it.
-          location: known?.location ?? lastLocation ?? 'Pantry',
+          // Details can be edited later; default to the existing location or Pantry.
+          location: known?.location ?? 'Pantry',
           qty: 1,
           imageUrl: upgradeImageResolution(known?.image_url),
           status: known ? 'ready' : 'looking-up',
@@ -155,7 +142,7 @@ export default function ScanScreen() {
             name: result.name,
             brand: result.brand,
             category: byName?.category ?? result.category,
-            location: p.location || byName?.location || lastLocation || 'Pantry',
+            location: p.location || byName?.location || 'Pantry',
             imageUrl: result.imageUrl ?? upgradeImageResolution(byName?.image_url),
             status: 'ready' as const,
             mode: byName ? ('topup' as const) : ('new' as const),
@@ -164,7 +151,7 @@ export default function ScanScreen() {
         })
       );
     },
-    [pending, continuous, findExisting, lastLocation]
+    [pending, findExisting, capturingPhoto]
   );
 
   const setQty = (barcode: string, delta: number) =>
@@ -202,7 +189,6 @@ export default function ScanScreen() {
     setAdds(added + topped);
     setPending([]);
     setBusy(false);
-    pausedRef.current = false;
 
     const parts = [];
     if (added) parts.push(`added ${added}`);
@@ -210,7 +196,19 @@ export default function ScanScreen() {
     showToast(parts.length ? parts.join(' · ') : 'Nothing to add');
   };
 
-  const openLocationPicker = (barcode: string) => setLocationTarget(barcode);
+  useEffect(() => {
+    if (!capturingPhoto) return;
+    // Let the scanner unmount and release the camera before the system camera opens.
+    const timer = setTimeout(() => {
+      void takeItemPhoto()
+        .then(uri => {
+          setCapturingPhoto(false);
+          if (uri) router.push({ pathname: '/item-form', params: { photoUri: uri } });
+        })
+        .catch(() => setCapturingPhoto(false));
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [capturingPhoto]);
 
   if (!permission) {
     return (
@@ -244,6 +242,14 @@ export default function ScanScreen() {
             </Text>
           </Tappable>
         )}
+        <Tappable
+          onPress={() => router.replace('/item-form')}
+          accessibilityRole="button"
+          accessibilityLabel="Enter item details manually"
+          style={{ padding: 12 }}
+        >
+          <Text style={{ color: colors.accent, fontSize: theme.type.label, fontFamily: theme.fonts.medium }}>Enter details manually</Text>
+        </Tappable>
         <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" style={{ padding: 12 }}>
           <Text style={{ color: colors.textMuted, fontSize: theme.type.label }}>Not now</Text>
         </Tappable>
@@ -251,22 +257,21 @@ export default function ScanScreen() {
     );
   }
 
-  const needsLocation = pending.some(p => !p.location);
   const stillLooking = pending.some(p => p.status === 'looking-up');
-  const canCommit = pending.length > 0 && !busy && !needsLocation && !stillLooking;
-  const topupCount = pending.filter(p => p.mode === 'topup').length;
-  const newCount = pending.length - topupCount;
+  const canCommit = pending.length > 0 && !busy && !stillLooking;
 
   return (
     <BottomSheetModalProvider>
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={{ flex: 1 }}>
-        <ScannerView
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-          barcodeTypes={BARCODE_TYPES}
-          torch={torch}
-          onBarcodeScanned={pausedRef.current ? undefined : handleScan}
-        />
+        {!capturingPhoto && (
+          <ScannerView
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+            barcodeTypes={BARCODE_TYPES}
+            torch={torch}
+            onBarcodeScanned={handleScan}
+          />
+        )}
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
           <View pointerEvents="box-none" style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Tappable
@@ -289,32 +294,21 @@ export default function ScanScreen() {
               <Ionicons name={torch ? 'flashlight' : 'flashlight-outline'} size={18} color="#fff" />
             </Tappable>
             <Tappable
-              onPress={() => router.push('/item-form')}
+              onPress={() => setCapturingPhoto(true)}
+              disabled={capturingPhoto}
               accessibilityRole="button"
-              accessibilityLabel="Enter an item manually"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)' }}
+              accessibilityLabel="Take a photo of the item"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: colors.accent, opacity: capturingPhoto ? 0.5 : 1 }}
             >
-              <Ionicons name="create-outline" size={16} color="#fff" />
-              <Text style={{ color: '#fff', fontSize: theme.type.caption, fontFamily: theme.fonts.medium }}>Enter manually</Text>
-            </Tappable>
-            <Tappable
-              onPress={() => { setContinuous(c => !c); pausedRef.current = false; }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: continuous }}
-              accessibilityLabel={continuous ? 'Continuous scanning on' : 'Single scan mode'}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: continuous ? colors.accent : 'rgba(0,0,0,0.45)' }}
-            >
-              <Ionicons name="repeat" size={16} color="#fff" />
-              <Text style={{ color: '#fff', fontSize: theme.type.caption, fontFamily: theme.fonts.medium }}>
-                {continuous ? 'Continuous' : 'Single'}
-              </Text>
+              <Ionicons name="camera-outline" size={18} color="#fff" />
+              <Text style={{ color: '#fff', fontSize: theme.type.caption, fontFamily: theme.fonts.medium }}>Photo</Text>
             </Tappable>
           </View>
 
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
             <View style={{ width: 260, height: 170, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', borderRadius: theme.radii.lg }} />
             <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: theme.type.label, marginTop: 14 }}>
-              {pausedRef.current ? 'Captured — tap Scan again' : 'Point at a barcode'}
+              Point at a barcode
             </Text>
           </View>
         </View>
@@ -323,22 +317,23 @@ export default function ScanScreen() {
       <View style={{ backgroundColor: colors.background, borderTopLeftRadius: theme.radii.xl, borderTopRightRadius: theme.radii.xl, marginTop: -theme.radii.xl, paddingBottom: insets.bottom + 12, maxHeight: '58%' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 }}>
           <Text style={{ flex: 1, fontSize: theme.type.title, color: colors.text, fontFamily: theme.fonts.medium }}>Scanned</Text>
-          {!continuous && (
-            <Tappable
-              onPress={() => { pausedRef.current = false; lastScan.current = { code: '', at: 0 }; }}
-              accessibilityRole="button"
-              accessibilityLabel="Scan another"
-              style={{ paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', borderRadius: theme.radii.pill, backgroundColor: colors.chipBg }}
-            >
-              <Text style={{ fontSize: theme.type.caption, color: colors.text, fontFamily: theme.fonts.medium }}>Scan again</Text>
-            </Tappable>
-          )}
         </View>
 
         {pending.length === 0 ? (
-          <Text style={{ paddingHorizontal: 20, paddingVertical: 18, fontSize: theme.type.label, color: colors.textMuted }}>
-            {adds > 0 ? `${adds} saved. Keep scanning.` : 'Scan a barcode to add an item.'}
-          </Text>
+          <View style={{ paddingHorizontal: 20, paddingVertical: 18, gap: 10 }}>
+            <Text style={{ fontSize: theme.type.label, color: colors.textMuted }}>
+              {adds > 0 ? `${adds} saved. Keep scanning.` : 'Scan a barcode or take a photo. You can fill in details later.'}
+            </Text>
+            <Tappable
+              onPress={() => router.push('/item-form')}
+              accessibilityRole="button"
+              accessibilityLabel="Enter an item manually"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 }}
+            >
+              <Ionicons name="create-outline" size={15} color={colors.accent} />
+              <Text style={{ fontSize: theme.type.caption, color: colors.accent, fontFamily: theme.fonts.medium }}>Enter manually</Text>
+            </Tappable>
+          </View>
         ) : (
           <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 4 }}>
             {pending.map(p => (
@@ -389,21 +384,6 @@ export default function ScanScreen() {
                   <Text style={{ fontSize: theme.type.caption, color: p.status === 'unknown' ? colors.warning : colors.textMuted, marginTop: 2 }} numberOfLines={1}>
                     {p.mode === 'topup' ? 'In pantry · tops up' : p.status === 'unknown' ? 'Not found — tap the name to set one' : p.category}
                   </Text>
-                  <Tappable
-                    onPress={() => openLocationPicker(p.barcode)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Set location for ${p.name}`}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 6, paddingVertical: 4, paddingHorizontal: 8, borderRadius: theme.radii.pill, backgroundColor: p.location ? colors.chipBg : colors.warningBg }}
-                  >
-                    <Ionicons
-                      name={(locationOptions.find(o => o.name === p.location)?.icon ?? 'location-outline') as React.ComponentProps<typeof Ionicons>['name']}
-                      size={12}
-                      color={p.location ? colors.textMuted : colors.warning}
-                    />
-                    <Text style={{ fontSize: theme.type.caption, color: p.location ? colors.text : colors.warning, fontFamily: theme.fonts.medium }}>
-                      {p.location || 'Set location'}
-                    </Text>
-                  </Tappable>
                 </View>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -434,41 +414,16 @@ export default function ScanScreen() {
         >
           <Text style={{ color: colors.onAccent, fontSize: theme.type.body, fontFamily: theme.fonts.medium }}>
             {pending.length === 0
-              ? 'Add to inventory'
-              : needsLocation
-                ? 'Set a location for each item'
-                : stillLooking
-                  ? 'Looking up…'
-                  : `Add ${[
-                      newCount ? `${newCount} new` : null,
-                      topupCount ? `${topupCount} top-up${topupCount === 1 ? '' : 's'}` : null,
-                    ].filter(Boolean).join(' · ')}`}
+              ? 'Add to pantry'
+              : stillLooking
+                ? 'Looking up…'
+                : pending.length === 1
+                  ? 'Add to pantry'
+                  : `Add ${pending.length} items`}
           </Text>
         </Tappable>
       </View>
 
-      {locationTarget !== null && (
-      <PickerSheet
-        title="Location"
-        type="location"
-        options={locationOptions}
-        selected={pending.find(p => p.barcode === locationTarget)?.location ?? ''}
-        onSelect={value => {
-          setPending(prev => prev.map(p => (p.barcode === locationTarget ? { ...p, location: value } : p)));
-          setLastLocation(value);
-          setLocationTarget(null);
-        }}
-        onCreate={value => {
-          const option = addHouseOption('location', value, 'location-outline');
-          if (option) {
-            setPending(prev => prev.map(p => (p.barcode === locationTarget ? { ...p, location: option.name } : p)));
-            setLastLocation(option.name);
-          }
-          setLocationTarget(null);
-        }}
-        onClose={() => setLocationTarget(null)}
-      />
-      )}
     </View>
     </BottomSheetModalProvider>
   );

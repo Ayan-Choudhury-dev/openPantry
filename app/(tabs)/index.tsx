@@ -484,7 +484,7 @@ export default function InventoryScreen() {
         <Tappable
           onPress={() => router.push('/scan')}
           accessibilityRole="button"
-          accessibilityLabel="Add item — scan a barcode or enter manually"
+          accessibilityLabel="Add item — scan a barcode or take a photo"
           style={{
             width: 48,
             height: 48,

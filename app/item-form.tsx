@@ -14,8 +14,8 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import { ProductImage } from '../components/ProductImage';
+import { pickItemPhotoFromLibrary, takeItemPhoto } from '../lib/itemPhoto';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeSheet } from '../components/NativeSheet';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
@@ -28,7 +28,7 @@ import { uploadItemImage } from '../lib/upload';
 import { useColors } from '@/lib/appearance';
 import { categoryImage } from '@/constants/categoryImages';
 import { RECENT_ACTIVITY_DISPLAY_LIMIT } from '@/constants/config';
-import { showDialog } from '@/lib/overlay';
+import { showMenu } from '@/lib/overlay';
 import { categorize, predictLocation } from '@/lib/categorize';
 import { StockSparkline } from '@/components/StockSparkline';
 import { useOnline } from '@/lib/netStatus';
@@ -39,7 +39,7 @@ export default function ItemFormScreen() {
   const insets = useSafeAreaInsets();
   const colors = useColors();
   const online = useOnline();
-  const { itemId } = useLocalSearchParams<{ itemId?: string }>();
+  const { itemId, photoUri } = useLocalSearchParams<{ itemId?: string; photoUri?: string }>();
   const { inventory, consumptionLogs, addInventoryItem, editInventoryItem, deleteInventoryItem,
           addToShoppingList, logConsumption, houseOptions, addHouseOption, shoppingList, house } = useOpenPantryStore();
 
@@ -51,11 +51,13 @@ export default function ItemFormScreen() {
     userId ? house?.members.find(m => m.id === userId)?.name ?? null : null;
 
   const [name, setName] = useState(existing?.name ?? '');
-  const [qty, setQty] = useState(String(existing?.qty ?? ''));
+  const [qty, setQty] = useState(existing ? String(existing.qty) : '1');
   const [category, setCategory] = useState(existing?.category ?? '');
   const [location, setLocation] = useState(existing?.location ?? '');
-  const [imageUri, setImageUri] = useState<string | null>(upgradeImageResolution(existing?.image_url) ?? null);
-  const [imageDirty, setImageDirty] = useState(false);
+  const [imageUri, setImageUri] = useState<string | null>(
+    existing?.image_url ? upgradeImageResolution(existing.image_url) ?? null : photoUri ?? null
+  );
+  const [imageDirty, setImageDirty] = useState(!existing && !!photoUri);
   const [nameError, setNameError] = useState<string | null>(null);
 
   const isDirty = imageDirty || (isEdit
@@ -86,8 +88,8 @@ export default function ItemFormScreen() {
   const [photoOpen, setPhotoOpen] = useState(false);
   /** Dismissed the stock suggestion for this visit — it must not keep popping back. */
   const [suggestionDismissed, setSuggestionDismissed] = useState(false);
-  /** New items are captured first, then filed: two steps, not one long form. */
-  const [step, setStep] = useState<'item' | 'details'>('item');
+  /** Category/location stay folded away while adding — edit details later. */
+  const [showDetails, setShowDetails] = useState(isEdit);
   /** True once the person chose a category/location themselves. */
   const [categoryTouched, setCategoryTouched] = useState(isEdit);
   const [locationTouched, setLocationTouched] = useState(isEdit);
@@ -130,22 +132,33 @@ export default function ItemFormScreen() {
   const locationOptions = availableOptions.filter(option => option.type === 'location');
   const categoryArt = categoryImage(category);
 
-  const pickImage = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      showDialog({ title: 'Permission needed', message: 'Allow photo access to add an item photo.', cancelLabel: null });
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.7,
+  const applyPhoto = (uri: string | null) => {
+    if (!uri) return;
+    setImageUri(uri);
+    setImageDirty(true);
+    setPhotoOpen(false);
+  };
+
+  const takePhoto = async () => applyPhoto(await takeItemPhoto());
+  const pickFromLibrary = async () => applyPhoto(await pickItemPhotoFromLibrary());
+
+  const choosePhoto = () => {
+    showMenu({
+      title: imageUri ? 'Change photo' : 'Add photo',
+      options: [
+        { label: 'Take photo', onPress: () => { void takePhoto(); } },
+        { label: 'Choose from gallery', onPress: () => { void pickFromLibrary(); } },
+        ...(imageUri ? [{ label: 'Remove photo', destructive: true, onPress: () => { setImageUri(null); setImageDirty(true); setPhotoOpen(false); } }] : []),
+      ],
     });
-    if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
-      setImageDirty(true);
-    }
+  };
+
+  const nextUntitledName = () => {
+    const taken = new Set(inventory.map(i => i.name.trim().toLowerCase()));
+    if (!taken.has('new item')) return 'New item';
+    let n = 2;
+    while (taken.has(`new item ${n}`)) n += 1;
+    return `New item ${n}`;
   };
 
   // Upload a freshly-picked photo and persist its public URL. On failure we keep
@@ -164,10 +177,13 @@ export default function ItemFormScreen() {
   };
 
   const handleSave = () => {
-    const trimmedName = name.trim();
+    let trimmedName = name.trim();
     if (!trimmedName) {
-      setNameError('Enter an item name.');
-      return;
+      if (isEdit || !imageUri) {
+        setNameError('Enter an item name.');
+        return;
+      }
+      trimmedName = nextUntitledName();
     }
     setNameError(null);
 
@@ -258,6 +274,8 @@ export default function ItemFormScreen() {
     router.dismiss();
   };
 
+  const canSave = isEdit ? isDirty : (!!name.trim() || !!imageUri);
+
   return (
     <BottomSheetModalProvider>
     <KeyboardAvoidingView
@@ -268,16 +286,16 @@ export default function ItemFormScreen() {
       <View style={{ paddingTop: insets.top + 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 16, gap: 8 }}>
           <Tappable
-            onPress={() => { if (!isEdit && step === 'details') setStep('item'); else router.dismiss(); }}
+            onPress={() => router.dismiss()}
             hitSlop={12}
             accessibilityRole="button"
-            accessibilityLabel={!isEdit && step === 'details' ? 'Back to the item' : 'Go back'}
+            accessibilityLabel="Go back"
             style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
           >
             <Ionicons name="chevron-back" size={24} color={colors.text} />
           </Tappable>
           <Text style={{ flex: 1, fontSize: theme.type.xl, color: colors.text, fontFamily: theme.fonts.display }}>
-            {isEdit ? existing!.name : step === 'item' ? 'Add new item' : name.trim() || 'Where does it live?'}
+            {isEdit ? existing!.name : 'Add new item'}
           </Text>
           {isEdit && (
             <Tappable onPress={handleDelete} hitSlop={12} accessibilityRole="button" accessibilityLabel="Delete item" style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
@@ -292,12 +310,12 @@ export default function ItemFormScreen() {
             so changing the quantity never reflows the form. */}
         <View style={{ marginTop: 8, marginBottom: 20 }}>
           <Tappable
-            onPress={() => { void pickImage(); }}
+            onPress={choosePhoto}
             onLongPress={() => setPhotoOpen(true)}
             delayLongPress={350}
             accessibilityRole="button"
             accessibilityLabel={imageUri ? 'Change the photo' : 'Add a photo'}
-            accessibilityHint="Long press to view or remove the photo"
+            accessibilityHint="Tap to take or pick a photo; long press to view"
           >
             {imageUri ? (
               <ProductImage
@@ -332,7 +350,7 @@ export default function ItemFormScreen() {
         <Field label="Item name">
           <TextInput
             style={{ backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: nameError ? colors.danger : colors.border, borderRadius: theme.radii.md, paddingHorizontal: 16, height: 48, fontSize: theme.type.label, color: colors.text, fontFamily: theme.fonts.regular }}
-            placeholder='"Atta" or "Rice"'
+            placeholder={imageUri ? 'Name it now or later' : '"Atta" or "Rice"'}
             placeholderTextColor={colors.textFaint}
             value={name}
             onChangeText={v => {
@@ -383,7 +401,35 @@ export default function ItemFormScreen() {
           </View>
         </View>
 
-        {(isEdit || step === 'details') && (
+        {!isEdit && (
+          <Tappable
+            onPress={() => setShowDetails(v => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showDetails }}
+            accessibilityLabel={showDetails ? 'Hide category and location' : 'Show category and location'}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              paddingHorizontal: 16,
+              paddingVertical: 14,
+              marginBottom: 16,
+              borderRadius: theme.radii.lg,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surfaceMuted,
+            }}
+          >
+            <Ionicons name="options-outline" size={18} color={colors.textMuted} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: theme.type.label, color: colors.text, fontFamily: theme.fonts.medium }}>More details</Text>
+              <Text style={{ fontSize: theme.type.caption, color: colors.textMuted }}>Category and location — optional, edit later</Text>
+            </View>
+            <Ionicons name={showDetails ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+          </Tappable>
+        )}
+
+        {(isEdit || showDetails) && (
         <>
         {/* Category — chips, with an inline add for a custom one */}
         <Field label="Category">
@@ -607,35 +653,21 @@ export default function ItemFormScreen() {
 
       {/* Sticky footer — Save (left) + Revert changes (right) */}
       <View style={{ flexDirection: 'row', paddingHorizontal: 24, paddingBottom: insets.bottom + 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.surfaceSunken, gap: 10 }}>
-        {!isEdit && step === 'item' ? (
-          <Tappable
-            onPress={() => { if (name.trim()) { setNameError(null); setStep('details'); } else setNameError('Enter an item name.'); }}
-            haptic
-            accessibilityRole="button"
-            accessibilityLabel="Continue to category and location"
-            style={{ flex: 1, backgroundColor: name.trim() ? colors.accent : colors.border, borderRadius: theme.radii.md, paddingVertical: 14, alignItems: 'center' }}
-          >
-            <Text style={{ color: name.trim() ? colors.surface : colors.textFaint, fontWeight: '600', fontSize: theme.type.md }}>
-              Continue
-            </Text>
-          </Tappable>
-        ) : (
-        <>
         <Tappable
           onPress={handleSave}
-          disabled={isEdit ? !isDirty : !name.trim()}
+          disabled={!canSave}
           haptic
           hapticStyle="confirm"
           style={{
             flex: 1,
-            backgroundColor: (isEdit ? isDirty : !!name.trim()) ? colors.accent : colors.border,
+            backgroundColor: canSave ? colors.accent : colors.border,
             borderRadius: theme.radii.md,
             paddingVertical: 14,
             alignItems: 'center',
-            opacity: (isEdit ? isDirty : !!name.trim()) ? 1 : 0.5,
+            opacity: canSave ? 1 : 0.5,
           }}
         >
-          <Text style={{ color: (isEdit ? isDirty : !!name.trim()) ? colors.surface : colors.textFaint, fontWeight: '600', fontSize: theme.type.md }}>
+          <Text style={{ color: canSave ? colors.surface : colors.textFaint, fontWeight: '600', fontSize: theme.type.md }}>
             {isEdit ? 'Save' : 'Add item'}
           </Text>
         </Tappable>
@@ -656,8 +688,6 @@ export default function ItemFormScreen() {
             <Text style={{ color: colors.text, fontWeight: '500', fontSize: theme.type.md }}>Revert changes</Text>
           </Tappable>
         )}
-        </>
-        )}
       </View>
 
       {/* Category bottom sheet */}
@@ -674,13 +704,22 @@ export default function ItemFormScreen() {
             )}
           </View>
           <Tappable
-            onPress={() => { setPhotoOpen(false); void pickImage(); }}
+            onPress={() => { setPhotoOpen(false); void takePhoto(); }}
             accessibilityRole="button"
-            accessibilityLabel={imageUri ? 'Change photo' : 'Add custom photo'}
-            style={{ marginTop: 20, backgroundColor: colors.accent, borderRadius: theme.radii.md, minHeight: 48, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}
+            accessibilityLabel="Take photo"
+            style={{ marginTop: 20, backgroundColor: colors.accent, borderRadius: theme.radii.md, minHeight: 48, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}
           >
             <Ionicons name="camera-outline" size={18} color={colors.onAccent} />
-            <Text style={{ color: colors.onAccent, fontSize: theme.type.md, fontFamily: theme.fonts.medium }}>{imageUri ? 'Change photo' : 'Add custom photo'}</Text>
+            <Text style={{ color: colors.onAccent, fontSize: theme.type.md, fontFamily: theme.fonts.medium }}>Take photo</Text>
+          </Tappable>
+          <Tappable
+            onPress={() => { setPhotoOpen(false); void pickFromLibrary(); }}
+            accessibilityRole="button"
+            accessibilityLabel="Choose from gallery"
+            style={{ marginTop: 8, borderWidth: 1, borderColor: colors.border, borderRadius: theme.radii.md, minHeight: 48, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}
+          >
+            <Ionicons name="images-outline" size={18} color={colors.text} />
+            <Text style={{ color: colors.text, fontSize: theme.type.md, fontFamily: theme.fonts.medium }}>Choose from gallery</Text>
           </Tappable>
           {imageUri && (
             <Tappable
